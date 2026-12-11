@@ -58,6 +58,23 @@ class Storage(unittest.TestCase):
             self.assertEqual(self.store.resolve(PAIR, '', ''), NUMBER)
             self.assertEqual(parser.call_count, 3)
 
+    def test_saved_landline_is_replaced_only_after_mobile_search(self):
+        from psycopg.types.json import Jsonb
+        landline = dict(NUMBER, phone='+7 (495) 000-00-01')
+        with self.store.connect() as db:
+            db.execute("INSERT INTO company_contacts (inn,ogrn,company_name,details) VALUES (%s,%s,%s,%s)",
+                       (*PAIR, 'Test', Jsonb(landline)))
+        self.assertEqual(self.store.cached(dict([PAIR])), {})
+        with patch.object(self.store, 'lookup', return_value=NUMBER) as parser:
+            self.assertEqual(self.store.resolve(PAIR, '', ''), NUMBER)
+            parser.assert_called_once()
+        cached = self.store.cached(dict([PAIR]))[PAIR[0]]
+        self.assertEqual(cached['phone'], NUMBER['phone'])
+        self.assertNotIn('previous_contact', cached)
+        with self.store.connect() as db:
+            result = db.execute("SELECT details->'previous_contact' FROM company_contacts").fetchone()[0]
+            self.assertEqual(result, landline)
+
     def test_no_client_writes_and_auth_required(self):
         from phone_service import app
         client = app.test_client()
@@ -128,6 +145,26 @@ class Vercel(unittest.TestCase):
                 group = dict(rows[offset:offset+limit])
                 r = self.client.post('/api/phones?cached=1', json=group, headers=self.headers)
                 self.assertEqual(r.status_code, 200)
+
+    def test_tender_pilot_book_keeps_all_companies_and_mobile_only(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from tender_pilot import MATCHED
+        rows = self.client.get('/api/tenders/pilot').json
+        self.assertEqual(len(rows['companies']), 388)
+        self.assertTrue(any(r['category'] == MATCHED for r in rows['contracts']))
+        self.assertTrue(any(r['checked'] == 'Страница не проверена' for r in rows['companies']))
+        sample = dict(NUMBER, phone='+7 (495) 000-00-01')
+        with patch('phone_client.call', return_value={PAIR[0]:sample}) as lookup:
+            response = self.client.get('/api/tenders/pilot.xlsx')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([x.args[0] for x in lookup.call_args_list], ['cached', 'cached'])
+        with BytesIO(response.data) as data:
+            book = load_workbook(data)
+            sheet = book['Лицензиаты']
+            self.assertEqual(sheet.max_row - 5, 388)
+            self.assertTrue(all(not row[4] for row in sheet.iter_rows(min_row=6, values_only=True)))
+            book.close()
 
 
 if __name__ == '__main__':

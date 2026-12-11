@@ -146,7 +146,30 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
   </section>
 </div>
 <section id="tenders-view" hidden>
-  <div class="heading"><div><h1>Тендеры</h1><p>Поиск закупок по реставрации и сохранению объектов культурного наследия появится в этом разделе.</p></div></div>
+  <div class="heading">
+    <div><h1>Тендеры по объектам культурного наследия</h1>
+    <p>Пилот по лицензиям со сроком подтверждения с 11.03.2027 по 11.08.2027.</p></div>
+    <a class="btn primary" href="/api/tenders/pilot.xlsx" id="tender-export">Скачать общий Excel ↓</a>
+  </div>
+  <p id="tender-summary" class="notice" role="status">Загружаем результаты проверки…</p>
+  <p>Охват ограничен открытыми карточками контрактов. Без найденных документов участие компании и применение лицензии остаются неизвестными.</p>
+  <p class="fields">
+    <label>Компания или ИНН<input type="search" id="tender-query" placeholder="Например, 3849070250"></label>
+    <label>Результат проверки<select id="tender-filter">
+      <option value="all">Все компании</option>
+      <option value="confirmed">Есть опубликованный контракт по ОКН</option>
+      <option value="review">Связь с ОКН требует проверки</option>
+      <option value="works">Есть отдельные документы о работах</option>
+      <option value="unknown">Участие не установлено</option>
+    </select></label>
+  </p>
+  <p id="tender-count" aria-live="polite"></p>
+  <div style="overflow-x:auto">
+    <table aria-label="Лицензиаты и закупки">
+      <thead><tr><th>Лицензиат</th><th>Лицензия</th><th>Что установлено</th><th>Охват</th><th>Контракты</th></tr></thead>
+      <tbody id="tender-companies"></tbody>
+    </table>
+  </div>
 </section>
 </main>
 <dialog id="detail" aria-labelledby="detail-name">
@@ -163,9 +186,18 @@ let finishEarly = false;
 let batchController;
 const cacheKey = 'parseapp.directory.v2';
 const directory = Object.create(null);
+function mobileNumber(value) {
+  const raw = String(value || '').trim();
+  if (!/^\+?[0-9()\s.-]+$/.test(raw)) return false;
+  const digits = raw.replace(/\D/g, '');
+  const local = digits.length === 10 ? digits : /^[78]\d{10}$/.test(digits) ? digits.slice(1) : '';
+  return /^9\d{9}$/.test(local) && new Set(local).size > 1;
+}
 try {
   for (const [inn, entry] of Object.entries(JSON.parse(localStorage.getItem(cacheKey) || '{}'))) {
-    if (entry?.expires > Date.now() && (entry.phone || entry.checkedSites)) directory[inn] = entry;
+    if (entry?.expires > Date.now() && (mobileNumber(entry.phone) || (!entry.phone && entry.checkedSites))) {
+      directory[inn] = entry;
+    }
   }
 } catch {}
 const format = new Intl.NumberFormat('ru-RU');
@@ -173,7 +205,11 @@ const dateLabel = value => /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10)
 const statusLabel = value => ({действующая: 'Действует', прекращена: 'Прекращена', приостановлена: 'Приостановлена'})[value] || value;
 const contactsKey = 'parseapp.contacts.v1';
 const contacts = Object.create(null);
-try { Object.assign(contacts, JSON.parse(localStorage.getItem(contactsKey) || '{}')); } catch {}
+try {
+  for (const [inn, entry] of Object.entries(JSON.parse(localStorage.getItem(contactsKey) || '{}'))) {
+    if (mobileNumber(entry?.phone)) contacts[inn] = entry;
+  }
+} catch {}
 let applied = new URLSearchParams();
 let metadata;
 let current;
@@ -241,7 +277,7 @@ function phoneForm(item) {
   phone.type = 'tel';
   phone.maxLength = 40;
   phone.required = true;
-  phone.placeholder = '+7 (___) ___-__-__';
+  phone.placeholder = '+7 (9__) ___-__-__';
   const source = make('input');
   source.type = 'url';
   source.maxLength = 1024;
@@ -281,9 +317,8 @@ function phoneForm(item) {
   form.append(phoneLabel, sourceLabel, actions, message);
   form.addEventListener('submit', event => {
     event.preventDefault();
-    const digits = phone.value.replace(/\D/g,'').length;
-    if (!/^[+\d ()-]+$/.test(phone.value.trim()) || digits < 7 || digits > 15) {
-      message.textContent = 'Введите рабочий телефон с 7–15 цифрами.';
+    if (!mobileNumber(phone.value)) {
+      message.textContent = 'Введите российский мобильный номер.';
       return;
     }
     const url = new URL(source.value);
@@ -489,12 +524,92 @@ for (const input of filters.querySelectorAll('input[type=date]')) {
 }
 syncPeriod();
 
+let tenderPilot;
+let loadingTenderPilot = false;
+function renderTenders() {
+  if (!tenderPilot) return;
+  const query = $('tender-query').value.trim().toLowerCase();
+  const mode = $('tender-filter').value;
+  const works = new Set(tenderPilot.other_work.map(row => row.inn));
+  const companies = tenderPilot.companies.filter(company => {
+    if (!`${company.name} ${company.inn}`.toLowerCase().includes(query)) return false;
+    if (mode === 'confirmed') return company.matches > 0;
+    if (mode === 'review') return company.matches === 0 && company.candidates > 0;
+    if (mode === 'works') return works.has(company.inn);
+    if (mode === 'unknown') return company.matches + company.candidates === 0;
+    return true;
+  });
+  $('tender-count').textContent = `Показано ${format.format(companies.length)} из ${format.format(tenderPilot.companies.length)}`;
+  const byInn = new Map();
+  for (const contract of tenderPilot.contracts) {
+    if (!byInn.has(contract.inn)) byInn.set(contract.inn, []);
+    byInn.get(contract.inn).push(contract);
+  }
+  const byWork = new Map();
+  for (const work of tenderPilot.other_work) {
+    if (!byWork.has(work.inn)) byWork.set(work.inn, []);
+    byWork.get(work.inn).push(work);
+  }
+  const fragment = document.createDocumentFragment();
+  for (const company of companies) {
+    const row = make('tr');
+    for (const text of [`${company.name} · ${company.inn}`, company.license, company.finding, company.checked]) {
+      row.append(make('td', text));
+    }
+    const links = make('td');
+    const sources = [...(byInn.get(company.inn) || []), ...(byWork.get(company.inn) || [])];
+    for (const source of sources) {
+      const link = make('a', source.number || `Акт ${source.date}`);
+      link.href = source.source;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      links.append(link, document.createElement('br'));
+    }
+    row.append(links);
+    fragment.append(row);
+  }
+  $('tender-companies').replaceChildren(fragment);
+}
+
+$('tender-query').addEventListener('input', renderTenders);
+$('tender-filter').addEventListener('change', renderTenders);
+$('tender-export').addEventListener('click', async event => {
+  event.preventDefault();
+  try {
+    const response = await request(event.currentTarget.href);
+    const url = URL.createObjectURL(await response.blob());
+    const link = make('a');
+    link.href = url;
+    link.download = 'parseapp-tender-pilot.xlsx';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (error) {
+    $('tender-summary').textContent = error.message;
+  }
+});
+
+async function loadTenderPilot() {
+  if (tenderPilot || loadingTenderPilot) return;
+  loadingTenderPilot = true;
+  try {
+    tenderPilot = await (await request('/api/tenders/pilot')).json();
+    const confirmed = tenderPilot.companies.filter(company => company.matches > 0).length;
+    const checked = tenderPilot.companies.filter(company => company.index_rows !== null).length;
+    $('tender-summary').textContent =
+      `Компаний ${tenderPilot.companies.length}, открытых таблиц обработано ${checked}, компаний с контрактами по ОКН ${confirmed}.`;
+    renderTenders();
+  } catch (error) {
+    $('tender-summary').textContent = error.message;
+  } finally { loadingTenderPilot = false; }
+}
+
 function showSection() {
   const tenders = location.hash === '#tenders';
   $('registry-view').hidden = tenders;
   $('tenders-view').hidden = !tenders;
   $('licenses-link').setAttribute('aria-current', tenders ? 'false' : 'page');
   $('tenders-link').setAttribute('aria-current', tenders ? 'page' : 'false');
+  if (tenders) loadTenderPilot();
 }
 window.addEventListener('hashchange', showSection);
 showSection();
@@ -569,9 +684,11 @@ async function findPhones(params, companies) {
   let found = 0;
   let sites = 0;
   function add(inn, entry) {
-    if (!entry?.phone && !entry?.website) return;
-    const {phone, source, website, email, evidence, email_source} = entry;
-    selected[inn] = {phone, source, website, email, evidence, email_source};
+    if (!entry) return;
+    const {website, email, evidence, email_source} = entry;
+    const phone = mobileNumber(entry.phone) ? entry.phone : '';
+    if (!phone && !website) return;
+    selected[inn] = {phone, source:phone ? entry.source : '', website, email, evidence, email_source};
     if (phone) found++;
     if (website) sites++;
   }
@@ -590,10 +707,11 @@ async function findPhones(params, companies) {
     }
     for (const [inn, ogrn] of group) {
       const local = cachedContact(inn, ogrn);
-      const saved = contacts[inn] || stored[inn] || local;
+      const record = stored[inn];
+      const saved = contacts[inn] || (record && (!record.phone || mobileNumber(record.phone)) ? record : null) || local;
       if (saved) {
-        if (!contacts[inn] && stored[inn]?.phone) reused++;
-        if (stored[inn]?.phone) {
+        if (!contacts[inn] && mobileNumber(stored[inn]?.phone)) reused++;
+        if (mobileNumber(stored[inn]?.phone)) {
           directory[inn] = {...stored[inn], ogrn, checkedSites:true, expires:Date.now()+86400000};
         }
         add(inn, saved);
@@ -636,9 +754,10 @@ async function findPhones(params, companies) {
     let failed = 0;
     for (const [inn, ogrn] of chunk) {
       const item = result[inn];
-      if (item?.cached && item.phone) reused++;
-      if (item?.phone || item?.website || item?.status === 'missing') {
-        directory[inn] = {...item, ogrn, checkedSites:true, expires:Date.now() + (item.phone ? 86400000 : 3600000)};
+      const hasMobile = mobileNumber(item?.phone);
+      if (item?.cached && hasMobile) reused++;
+      if (item && (hasMobile || (!item.phone && (item.website || item.status === 'missing')))) {
+        directory[inn] = {...item, ogrn, checkedSites:true, expires:Date.now() + (hasMobile ? 86400000 : 3600000)};
         add(inn, contacts[inn] || item);
       }
       if (!item || item.status === 'unavailable') failed++;

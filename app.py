@@ -1,5 +1,6 @@
 """Vercel entrypoint for ParseAPP."""
 
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory, gettempdir
 from threading import Lock
@@ -8,6 +9,7 @@ from urllib.parse import urlsplit
 
 from flask import Flask, Response, jsonify, request, send_file
 import phone_client
+import tender_pilot
 from phones import BATCH, check_requested, eligible_identities, phone_batch
 
 from registry import Registry, RegistryError, license_detail, registry_page, select_records
@@ -44,6 +46,29 @@ def home():
 @app.get('/health')
 def health():
     return jsonify(status='ok')
+
+
+@app.get('/api/tenders/pilot')
+def pilot_data():
+    return jsonify(tender_pilot.report(bundled, tender_pilot.selection(bundled)))
+
+
+@app.get('/api/tenders/pilot.xlsx')
+def pilot_xlsx():
+    records = tender_pilot.selection(bundled)
+    contacts = {}
+    if phone_client.enabled():
+        pairs = list(eligible_identities(bundled, records).items())
+        limit = phone_client.REMOTE_BATCH
+        try:
+            for offset in range(0, len(pairs), limit):
+                contacts.update(phone_client.call('cached', dict(pairs[offset:offset+limit])))
+        except phone_client.StoreUnavailable:
+            return jsonify(error='База телефонов временно недоступна. Повторите выгрузку.'), 503
+    workbook = BytesIO()
+    tender_pilot.write_excel(workbook, tender_pilot.report(bundled, records, contacts))
+    workbook.seek(0)
+    return send_file(workbook, mimetype=XLSX, as_attachment=True, download_name='parseapp-tender-pilot.xlsx')
 
 
 @app.get('/api/registry')

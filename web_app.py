@@ -2,12 +2,14 @@
 
 import json
 import re
+from io import BytesIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
 from urllib.parse import parse_qs, urlsplit
+import tender_pilot
 from phones import BATCH, eligible_identities, phone_batch
 
 from registry import SOURCE, Registry, RegistryError, license_detail, registry_page, select_records
@@ -58,6 +60,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(PAGE, 'text/html; charset=utf-8')
         if path == '/health':
             return self.send_json(200, {'status': 'ok'})
+        if path in ('/api/tenders/pilot', '/api/tenders/pilot.xlsx'):
+            pilot = self.server.pilot_snapshot
+            result = tender_pilot.report(pilot, tender_pilot.selection(pilot))
+            if path == '/api/tenders/pilot':
+                return self.send_json(200, result)
+            workbook = BytesIO()
+            tender_pilot.write_excel(workbook, result)
+            body = workbook.getvalue()
+            self.headers_for(200, len(body), XLSX, 'parseapp-tender-pilot.xlsx')
+            self.wfile.write(body)
+            return
         snapshot = self.server.registry.snapshot
         if path == '/api/registry':
             return self.send_json(200, snapshot.metadata() if snapshot else {'source': SOURCE})
@@ -146,6 +159,7 @@ class Handler(BaseHTTPRequestHandler):
 def serve():
     with ThreadingHTTPServer(('0.0.0.0', PORT), Handler) as server:
         server.registry = Registry(DATA / 'minkult-registry.json.gz')
+        server.pilot_snapshot = Registry(PAGE.parent / 'snapshot/minkult-registry.json.gz').snapshot
         print(f'Реестр лицензий Минкультуры доступен на http://localhost:{PORT}/', flush=True)
         server.serve_forever()
 

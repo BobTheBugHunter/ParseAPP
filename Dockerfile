@@ -5,7 +5,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
-COPY registry.py registry_workbook.py phones.py polite_http.py company_sites.py web_app.py index.html start.py Caddyfile ./
+COPY registry.py registry_workbook.py phones.py polite_http.py company_sites.py tender_pilot.py web_app.py index.html start.py Caddyfile ./
+COPY snapshot/minkult-registry.json.gz snapshot/tender-pilot.json ./snapshot/
 RUN mkdir -p /data && chown 65532:65532 /data
 USER 65532:65532
 EXPOSE 80/tcp 443/tcp 8765/tcp

@@ -36,7 +36,7 @@ def normal_phone(value):
     digits = re.sub('[^0-9]', '', value)
     if len(digits) == 10:
         digits = '7' + digits
-    if not re.fullmatch('[78][3489][0-9]{9}', digits) or len(set(digits[1:])) < 2:
+    if not re.fullmatch('[78]9[0-9]{9}', digits) or len(set(digits[1:])) < 2:
         return None
     return f'+7 ({digits[1:4]}) {digits[4:7]}-{digits[7:9]}-{digits[9:]}'
 

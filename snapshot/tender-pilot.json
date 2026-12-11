@@ -1,0 +1,298 @@
+{
+  "date": "2026-12-11",
+  "coverage": {
+    "3849070250": {
+      "state": "Таблица получена",
+      "rows": 7,
+      "source": "https://tenderdata.net/supplier/3849070250/contracts"
+    },
+    "7704495881": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/7704495881/contracts"
+    },
+    "4632254590": {
+      "state": "Таблица получена",
+      "rows": 9,
+      "source": "https://tenderdata.net/supplier/4632254590/contracts"
+    },
+    "3818024864": {
+      "state": "Источник недоступен",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/3818024864/contracts"
+    },
+    "2130209261": {
+      "state": "Источник недоступен",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/2130209261/contracts"
+    },
+    "7722482839": {
+      "state": "Источник недоступен",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/7722482839/contracts"
+    },
+    "5903069764": {
+      "state": "Таблица получена",
+      "rows": 4,
+      "source": "https://tenderdata.net/supplier/5903069764/contracts"
+    },
+    "7811516180": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/7811516180/contracts"
+    },
+    "9717095041": {
+      "state": "Таблица получена",
+      "rows": 1,
+      "source": "https://tenderdata.net/supplier/9717095041/contracts"
+    },
+    "7810616545": {
+      "state": "Таблица получена",
+      "rows": 49,
+      "source": "https://tenderdata.net/supplier/7810616545/contracts"
+    },
+    "7813221256": {
+      "state": "Таблица получена",
+      "rows": 19,
+      "source": "https://tenderdata.net/supplier/7813221256/contracts"
+    },
+    "9102244884": {
+      "state": "Таблица получена",
+      "rows": 12,
+      "source": "https://tenderdata.net/supplier/9102244884/contracts"
+    },
+    "3908032041": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/3908032041/contracts"
+    },
+    "781132737843": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/781132737843/contracts"
+    },
+    "771309760620": {
+      "state": "Источник недоступен",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/771309760620/contracts"
+    },
+    "3329000754": {
+      "state": "Таблица получена",
+      "rows": 5,
+      "source": "https://tenderdata.net/supplier/3329000754/contracts"
+    },
+    "0323118539": {
+      "state": "Таблица получена",
+      "rows": 100,
+      "source": "https://tenderdata.net/supplier/0323118539/contracts"
+    },
+    "4703180516": {
+      "state": "Источник недоступен",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/4703180516/contracts"
+    },
+    "780215076722": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/780215076722/contracts"
+    },
+    "0562076640": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/0562076640/contracts"
+    },
+    "7810709408": {
+      "state": "Таблица получена",
+      "rows": 21,
+      "source": "https://tenderdata.net/supplier/7810709408/contracts"
+    },
+    "6829148144": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/6829148144/contracts"
+    },
+    "6312112416": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/6312112416/contracts"
+    },
+    "4345238202": {
+      "state": "Таблица получена",
+      "rows": 19,
+      "source": "https://tenderdata.net/supplier/4345238202/contracts"
+    },
+    "0725026077": {
+      "state": "Таблица получена",
+      "rows": 3,
+      "source": "https://tenderdata.net/supplier/0725026077/contracts"
+    },
+    "7735112264": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/7735112264/contracts"
+    },
+    "5907053772": {
+      "state": "Таблица получена",
+      "rows": 5,
+      "source": "https://tenderdata.net/supplier/5907053772/contracts"
+    },
+    "7707412788": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/7707412788/contracts"
+    },
+    "2536309570": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/2536309570/contracts"
+    },
+    "7702785384": {
+      "state": "Карточка не найдена у источника",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/7702785384/contracts"
+    },
+    "7839499601": {
+      "state": "Таблица получена",
+      "rows": 2,
+      "source": "https://tenderdata.net/supplier/7839499601/contracts"
+    },
+    "7702719399": {
+      "state": "Источник недоступен",
+      "rows": 0,
+      "source": "https://tenderdata.net/supplier/7702719399/contracts"
+    }
+  },
+  "contracts": [
+    {
+      "inn": "9102244884",
+      "number": "2910218742826000024",
+      "notice": "",
+      "subject": "Выполнение работ по сохранению объекта культурного наследия в части разработки научно-проектной документации…",
+      "date": "2026-05-15",
+      "customer": "ГКУ «ИНВЕСТИЦИОННО-СТРОИТЕЛЬНОЕ УПРАВЛЕНИЕ…",
+      "region": "Республика Крым",
+      "price_label": "10,5 млн ₽",
+      "category": "ОКН в предмете закупки",
+      "method": "Без торгов",
+      "source": "https://tenderdata.net/contract/2910218742826000024"
+    },
+    {
+      "inn": "3849070250",
+      "number": "1380804919325000098",
+      "notice": "0334100010625000060",
+      "subject": "Проведение работ по сохранению объекта культурного наследия регионального значения \"Дом, в котором в 1920-х…",
+      "date": "2025-04-15",
+      "customer": "ФГБНУ «НАУЧНЫЙ ЦЕНТР ПРОБЛЕМ ЗДОРОВЬЯ СЕМЬИ И…",
+      "region": "Иркутская область",
+      "price_label": "4,7 млн ₽",
+      "category": "ОКН в предмете закупки",
+      "method": "",
+      "source": "https://tenderdata.net/contract/1380804919325000098"
+    },
+    {
+      "inn": "9102244884",
+      "number": "3910205870424000082",
+      "notice": "",
+      "subject": "Выполнение работ по сохранению объектов культурного наследия на объекте: «Ремонтно-реставрационные работы по…",
+      "date": "2024-11-22",
+      "customer": "МКУ ДЕПАРТАМЕНТ КАПИТАЛЬНОГО СТРОИТЕЛЬСТВА…",
+      "region": "Республика Крым",
+      "price_label": "4,4 млн ₽",
+      "category": "ОКН в предмете закупки",
+      "method": "Без торгов",
+      "source": "https://tenderdata.net/contract/3910205870424000082"
+    },
+    {
+      "inn": "0725026077",
+      "number": "3070800660224000003",
+      "notice": "0104300011324000032",
+      "subject": "Работы по сохранению и воссозданию нежилых зданий, являющихся объектами культурного наследия",
+      "date": "2024-08-15",
+      "customer": "АДМИНИСТРАЦИЯ СП НИЖНИЙ ЧЕГЕМ ЧЕГЕМСКОГО МР КБР",
+      "region": "Кабардино-Балкарская Республика · закупку проводил МЕСТНАЯ АДМИНИСТРАЦИЯ ЧЕГЕМСКОГО МР",
+      "price_label": "1,5 млн ₽",
+      "category": "ОКН в предмете закупки",
+      "method": "",
+      "source": "https://tenderdata.net/contract/3070800660224000003"
+    },
+    {
+      "inn": "9102244884",
+      "number": "3910205870424000057",
+      "notice": "",
+      "subject": "Выполнение работ по сохранению объектов культурного наследия в части разработки научно-проектной документации…",
+      "date": "2024-08-01",
+      "customer": "МКУ ДЕПАРТАМЕНТ КАПИТАЛЬНОГО СТРОИТЕЛЬСТВА…",
+      "region": "Республика Крым",
+      "price_label": "2,8 млн ₽",
+      "category": "ОКН в предмете закупки",
+      "method": "Без торгов",
+      "source": "https://tenderdata.net/contract/3910205870424000057"
+    },
+    {
+      "inn": "0725026077",
+      "number": "3070300351024000003",
+      "notice": "0304300057024000001",
+      "subject": "Работы по реставрации",
+      "date": "2024-06-28",
+      "customer": "МУ МЕСТНАЯ АДМИНИСТРАЦИЯ СП СТАНИЦА…",
+      "region": "Кабардино-Балкарская Республика",
+      "price_label": "1,5 млн ₽",
+      "category": "Проверить связь с ОКН",
+      "method": "",
+      "source": "https://tenderdata.net/contract/3070300351024000003"
+    },
+    {
+      "inn": "3849070250",
+      "number": "2380804063424000006",
+      "notice": "0134200000124000337",
+      "subject": "Работы по сохранению объекта культурного наследия «Дом призрения бедных им. Сибирякова. Здесь в период ссылки…",
+      "date": "2024-02-27",
+      "customer": "ГБПОУ ИРКУТСКИЙ ОБЛАСТНОЙ КОЛЛЕДЖ КУЛЬТУРЫ",
+      "region": "Иркутская область · закупку проводил МИНИСТЕРСТВО ПО РЕГУЛИРОВАНИЮ…",
+      "price_label": "6,9 млн ₽",
+      "category": "ОКН в предмете закупки",
+      "method": "",
+      "source": "https://tenderdata.net/contract/2380804063424000006"
+    },
+    {
+      "inn": "9102244884",
+      "number": "3910205870423000050",
+      "notice": "",
+      "subject": "Выполнение работ по сохранению объектов культурного наследия в части разработки научно-проектной документации…",
+      "date": "2023-08-15",
+      "customer": "МКУ ДЕПАРТАМЕНТ КАПИТАЛЬНОГО СТРОИТЕЛЬСТВА…",
+      "region": "Республика Крым",
+      "price_label": "11,1 млн ₽",
+      "category": "ОКН в предмете закупки",
+      "method": "Без торгов",
+      "source": "https://tenderdata.net/contract/3910205870423000050"
+    }
+  ],
+  "applications": [],
+  "other_work": [
+    {
+      "inn": "7722482839",
+      "role": "Соразработчик научно-проектной документации",
+      "subject": "Здание Моссовета (дом Голицына), Москва, Тверская, 13",
+      "date": "2025",
+      "basis": "Акт ГИКЭ связывает разработчика с проектом реставрации и указывает лицензию МКРФ 22106. Роль компании в тендере из акта не установлена.",
+      "source": "https://www.mos.ru/upload/documents/files/69/123bb5a0-6860-4a0f-acc1-64a5fb7a10fc%281%29.pdf#page=6"
+    },
+    {
+      "inn": "7722482839",
+      "role": "Инженерное обследование",
+      "subject": "Немецкий рынок, Москва, улица Фридриха Энгельса, 27",
+      "date": "2022",
+      "basis": "В акте ГИКЭ компания указана как исполнитель обследования конструкций. Результаты использованы при подготовке проекта реставрации.",
+      "source": "https://www.mos.ru/upload/documents/files/4702/GIKE_NemeckiirinokEngelsa27_19072023072023.pdf#page=17"
+    },
+    {
+      "inn": "7702785384",
+      "role": "Разработчик документации по реставрации и приспособлению",
+      "subject": "Главный дом городской усадьбы, Москва, Кривоколенный переулок, 10, стр. 1",
+      "date": "2026",
+      "basis": "Акт от 25.03.2026 называет АПМ разработчиком ранее рассмотренного проекта, а ООО «Хитровский особняк» его заказчиком. Корректировку разработала другая организация.",
+      "source": "https://www.mos.ru/upload/documents/files/3906/AktGIKEot25marta2026g__Krivokolenniiperd10str1.pdf#page=7"
+    }
+  ]
+}

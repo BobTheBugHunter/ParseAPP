@@ -4,7 +4,7 @@ import os
 import psycopg
 from psycopg.types.json import Jsonb
 
-from phones import lookup
+from phones import lookup, normal_phone
 
 
 def connect():
@@ -28,12 +28,16 @@ def initialize():
         """)
 
 
+MOBILE = r'^\+7 \(9[0-9]{2}\) [0-9]{3}-[0-9]{2}-[0-9]{2}$'
+
+
 def read(db, requested):
     rows = db.execute("""
-        SELECT c.inn, c.details, c.checked_at FROM company_contacts c
+        SELECT c.inn, c.details - 'previous_contact', c.checked_at FROM company_contacts c
         JOIN unnest(%s::text[], %s::text[]) AS wanted(inn,ogrn) USING (inn,ogrn)
-        WHERE c.details ? 'phone' OR c.checked_at > now() - interval '1 hour'
-    """, (list(requested), list(requested.values())))
+        WHERE c.details->>'phone' ~ %s
+           OR (NOT (c.details ? 'phone') AND c.checked_at > now() - interval '1 hour')
+    """, (list(requested), list(requested.values()), MOBILE))
     return {inn: dict(data, cached=True, checked=checked.date().isoformat())
             for inn, data, checked in rows}
 
@@ -44,13 +48,25 @@ def cached(requested):
 
 
 def save(db, pair, name, data, checked=None):
+    mobile = normal_phone(data['phone']) if data.get('phone') else None
+    if data.get('phone') and not mobile:
+        raise ValueError('Ожидался российский мобильный номер.')
+    if mobile:
+        data = dict(data, phone=mobile)
     return db.execute("""
         INSERT INTO company_contacts (inn,ogrn,company_name,details,checked_at)
         VALUES (%s,%s,%s,%s,COALESCE(%s::timestamptz,clock_timestamp()))
         ON CONFLICT (inn,ogrn) DO UPDATE SET
-            company_name=excluded.company_name, details=excluded.details, checked_at=excluded.checked_at
-        WHERE NOT (company_contacts.details ? 'phone')
-    """, (*pair, name, Jsonb(data), checked)).rowcount
+            company_name=excluded.company_name,
+            details=excluded.details || CASE
+                WHEN company_contacts.details ? 'phone' THEN jsonb_build_object(
+                    'previous_contact', company_contacts.details - 'previous_contact')
+                WHEN company_contacts.details ? 'previous_contact' THEN
+                    jsonb_build_object('previous_contact', company_contacts.details->'previous_contact')
+                ELSE '{}'::jsonb END,
+            checked_at=excluded.checked_at
+        WHERE NOT COALESCE(company_contacts.details->>'phone' ~ %s, false)
+    """, (*pair, name, Jsonb(data), checked, MOBILE)).rowcount
 
 
 def import_report(path):

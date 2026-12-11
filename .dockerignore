@@ -14,6 +14,8 @@
 !phone_service.py
 !snapshot/
 !snapshot/minkult-registry.json.gz
+!snapshot/tender-pilot.json
+!tender_pilot.py
 !web_app.py
 !index.html
 !start.py

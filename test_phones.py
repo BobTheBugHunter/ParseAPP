@@ -21,7 +21,7 @@ class PublicNumbers(unittest.TestCase):
         <tr><td>A</td><td><a href="/компании/1/">Компания</a></td>
         <td>1111111111</td><td>Имя</td><td>89990000001</td></tr>
         <tr><td>B</td><td><a href="/компании/2/">Компания</a></td>
-        <td>1234567890</td><td>Имя</td><td>(999) 0000002<br>mail@example.org</td></tr></table>'''
+        <td>1234567890</td><td>Имя</td><td>+7 (495) 000-00-01<br>8 800 100-00-01<br>(999) 0000002<br>mail@example.org</td></tr></table>'''
         hit = phones.parse_radar(html, '1234567890', '')
         self.assertEqual(hit['phone'], '+7 (999) 000-00-02')
         self.assertTrue(hit['source'].endswith('/2/'))
@@ -50,6 +50,14 @@ class PublicNumbers(unittest.TestCase):
         self.assertEqual(len(result), 2)
         self.assertEqual(result[0]['ogrn'], '1183850025468')
         self.assertEqual(result[1]['status'], 'conflict')
+
+    def test_mobile_only_export(self):
+        from registry_workbook import export_contacts
+        url = 'https://firm.ru/contacts'
+        for landline in ('+7 (495) 000-00-01', '8 800 100-00-01', '343 200-00-01'):
+            self.assertIsNone(phones.normal_phone(landline))
+            self.assertEqual(export_contacts({'1234567890': {'phone': landline, 'source': url}}), {})
+        self.assertEqual(phones.normal_phone('8 (999) 000-00-02'), '+7 (999) 000-00-02')
 
     def test_fallback_errors_and_reuse(self):
         key = ('0123456789', '1234567890123')

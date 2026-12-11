@@ -15,6 +15,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
 from company_sites import EMAIL
+from phones import normal_phone
 from polite_http import domain, https_url
 
 from registry import (
@@ -55,11 +56,8 @@ def export_contacts(data):
     for inn, entry in data.items():
         if not re.fullmatch(r'[0-9]{10}(?:[0-9]{2})?', inn) or not isinstance(entry, dict):
             raise RegistryError('Проверьте ИНН компании и данные рабочего телефона.')
-        phone = text(entry.get('phone'))
+        phone = normal_phone(text(entry.get('phone')))
         source = text(entry.get('source'))
-        if phone and (not re.fullmatch(r'[+0-9 ()-]{7,40}', phone)
-                or not 7 <= sum(character.isdigit() for character in phone) <= 15):
-            raise RegistryError(f'Проверьте рабочий телефон компании с ИНН {inn}.')
         try:
             url = urlsplit(source)
             valid_source = url.scheme in ('https', 'http') and url.hostname and not url.username and not url.password
@@ -75,9 +73,8 @@ def export_contacts(data):
             site = evidence = ''
         if not site or not EMAIL.fullmatch(email) or domain(site) != domain(email_source):
             email = email_source = ''
-        if not phone and not site:
-            raise RegistryError('Проверьте рабочий телефон или сайт организации.')
-        contacts[inn] = (phone, source if phone else '', site, email, evidence, email_source)
+        if phone or site:
+            contacts[inn] = (phone or '', source if phone else '', site, email, evidence, email_source)
     return contacts
 
 
