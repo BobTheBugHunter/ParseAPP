@@ -57,8 +57,8 @@ class Passport(HTMLParser):
             self.as_of = datetime.strptime(match[0], '%d.%m.%Y').date().isoformat()
 
 
-def fetch(url):
-    response = urlopen(Request(url, headers={'User-Agent': 'OKNPartnersRegistry/2.0'}), timeout=45)
+def fetch(url, timeout=45):
+    response = urlopen(Request(url, headers={'User-Agent': 'OKNPartnersRegistry/2.0'}), timeout=timeout)
     if not response.url.startswith(SOURCE) or response.status != 200:
         response.close()
         raise RegistryError('Минкультуры не вернуло ожидаемую выгрузку.')
@@ -140,9 +140,9 @@ class Snapshot:
         }
 
 
-def source_snapshot(previous):
+def source_snapshot(previous, timeout=45):
     passport = Passport()
-    with fetch(SOURCE) as response:
+    with fetch(SOURCE, timeout) as response:
         passport.feed(response.read(2_000_000).decode('utf-8-sig'))
     if not passport.versions or not passport.as_of:
         raise RegistryError('На странице Минкультуры не найдены версия или дата официальной выгрузки.')
@@ -150,7 +150,7 @@ def source_snapshot(previous):
     if previous and (previous.version, previous.as_of) == (version, passport.as_of):
         return previous
     schema_number = VERSION.fullmatch(version)[2]
-    with fetch(f'{SOURCE}structure-{schema_number}.json') as response:
+    with fetch(f'{SOURCE}structure-{schema_number}.json', timeout) as response:
         schema = json.load(response)
     props = schema['properties']['general']['properties']
     if props.get('licenseDate', {}).get('title') != 'Дата регистрации лицензии':
@@ -160,7 +160,7 @@ def source_snapshot(previous):
     records = []
     seen = set()
     received = 0
-    with fetch(f'{SOURCE}{version}.jsons') as response:
+    with fetch(f'{SOURCE}{version}.jsons', timeout) as response:
         expected = response.headers.get('Content-Length')
         for line in response:
             received += len(line)
@@ -192,10 +192,10 @@ class Registry:
         except (OSError, EOFError, ValueError, TypeError):
             pass
 
-    def refresh(self):
+    def refresh(self, timeout=45):
         with self.lock:
             try:
-                updated = source_snapshot(self.snapshot)
+                updated = source_snapshot(self.snapshot, timeout)
                 if updated is self.snapshot:
                     return updated
                 with NamedTemporaryFile(dir=self.path.parent, delete=False) as file:

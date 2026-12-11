@@ -97,7 +97,8 @@ async function request(path, options) {
 
 function displayMetadata() {
   if (!metadata?.version) return;
-  message(`Официальная выгрузка от ${displayedDate(metadata.as_of)}. ${number.format(metadata.records)} лицензий и ${number.format(metadata.companies)} лицензиатов.`);
+  const notice = metadata.notice ? ' ' + metadata.notice : '';
+  message(`Официальная выгрузка от ${displayedDate(metadata.as_of)}. ${number.format(metadata.records)} лицензий и ${number.format(metadata.companies)} лицензиатов.${notice}`);
 }
 
 function setMetadata(data) {

@@ -8,3 +8,5 @@ data/
 *.csv
 *.jsons
 *.json.gz
+!snapshot/minkult-registry.json.gz
+.vercel/
