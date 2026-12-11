@@ -8,8 +8,8 @@ from urllib.parse import urlsplit
 
 from flask import Flask, Response, jsonify, request, send_file
 
-from registry import PAGE_SIZE, Registry, RegistryError, company_key, preview, select_records
-from registry_workbook import export_workbook
+from registry import Registry, RegistryError, license_detail, registry_page, select_records
+from registry_workbook import CONTACTS_LIMIT, export_contacts, export_workbook, workbook_filename
 
 
 ROOT = Path(__file__).parent
@@ -75,22 +75,28 @@ def refresh():
 def licenses():
     snapshot = registry.snapshot
     try:
-        records = select_records(snapshot, request.args.to_dict(flat=False))
-        page = max(1, int(request.args.get('page', '1')))
+        return jsonify(registry_page(snapshot, request.args.to_dict(flat=False), f'{snapshot.version}@{snapshot.as_of}'))
     except RegistryError as error:
         return jsonify(error=str(error)), 400
     except ValueError:
         return jsonify(error='Проверьте параметры поиска.'), 400
-    start = (page - 1) * PAGE_SIZE
-    return jsonify(
-        rows=[preview(general, snapshot.works) for general, _ in records[start:start + PAGE_SIZE]],
-        page=page, page_size=PAGE_SIZE, total=len(records),
-        companies=len({company_key(general) for general, _ in records}),
-        version=f'{snapshot.version}@{snapshot.as_of}',
-    )
 
 
-@app.get('/export.xlsx')
+@app.get('/api/licenses/<int:record_id>')
+def detail(record_id):
+    requested = request.args.get('version')
+    snapshot = registry.snapshot
+    if requested == f'{bundled.version}@{bundled.as_of}':
+        snapshot = bundled
+    elif requested and requested != f'{snapshot.version}@{snapshot.as_of}':
+        return jsonify(error='Реестр обновился. Примените фильтры ещё раз.'), 409
+    result = license_detail(snapshot, str(record_id))
+    if result is None:
+        return jsonify(error='Лицензия не найдена.'), 404
+    return jsonify(result)
+
+
+@app.route('/export.xlsx', methods=['GET', 'POST'])
 def export():
     requested = request.args.get('version')
     snapshot = registry.snapshot
@@ -98,17 +104,22 @@ def export():
         snapshot = bundled
     elif requested and requested != f'{snapshot.version}@{snapshot.as_of}':
         return jsonify(error='На сервере обновился снимок. Примените фильтры ещё раз.'), 409
+    params = request.args.to_dict(flat=False)
     try:
-        records = select_records(snapshot, request.args.to_dict(flat=False))
+        contacts = None
+        if request.method == 'POST':
+            request.max_content_length = CONTACTS_LIMIT
+            contacts = export_contacts(request.get_json(silent=True))
+        records = select_records(snapshot, params)
     except RegistryError as error:
         return jsonify(error=str(error)), 400
     if not records:
         return jsonify(error='По выбранным фильтрам лицензии не найдены.'), 404
-    filename = f'minkult-licenses-{snapshot.as_of}.xlsx'
+    filename = workbook_filename(snapshot, params)
     temporary = TemporaryDirectory()
     file = Path(temporary.name) / filename
     try:
-        export_workbook(snapshot, records, file)
+        export_workbook(snapshot, records, file, contacts)
     except OSError:
         temporary.cleanup()
         app.logger.exception('Excel export failed')

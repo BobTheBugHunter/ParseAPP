@@ -21,8 +21,23 @@ PAGE_SIZE = 50
 SHORT_WORK_TITLES = {
     'newWork1': 'Проектирование и технадзор по реставрации, консервации, воссозданию и приспособлению ОКН',
     'newWork2': 'Проектирование и технадзор по ремонту и приспособлению ОКН и их инженерных систем',
+    'newWork3': 'Реставрация фундаментов, кладок, ограждающих конструкций и распорных систем',
+    'newWork4': 'Реставрация металлических конструкций и деталей',
+    'newWork5': 'Реставрация деревянных конструкций и деталей',
+    'newWork6': 'Реставрация декоративных покрасок, штукатурки и лепного декора',
+    'newWork7': 'Реставрация конструкций и деталей из естественного и искусственного камня',
+    'newWork8': 'Реставрация скульптуры и декоративно-прикладного искусства',
+    'newWork9': 'Реставрация монументальной и станковой живописи',
+    'newWork10': 'Реставрация исторического ландшафта и садово-паркового искусства',
     'newWork11': 'Ремонт и приспособление ОКН без затрагивания исторически ценных элементов',
 }
+EVENTS = (
+    ('changeOrder', 'Переоформление', ('changeOrderNumber',), ('changeOrderDate',)),
+    ('pccOrder', 'Подтверждение соответствия', ('PCCNumberOrder',), ('PCCDataOrder',)),
+    ('stoppingInfo', 'Приостановление', ('decisionRequisites',), ('decisionDate', 'terminationDate')),
+    ('inspectionsInfo', 'Проверка', ('actRequisites', 'statement'), ('startDate', 'endDate')),
+    ('penaltyInfo', 'Административное наказание', ('requisites',), ('date',)),
+)
 
 
 class RegistryError(ValueError):
@@ -231,8 +246,9 @@ def select_records(snapshot, params):
 
     rows = []
     for general, info in snapshot.records:
-        if query and not any(query in normalized(general.get(key)) for key in
-                             ('shortName', 'fullName', 'inn', 'ogrn', 'licenseNumber', 'erulNumber')):
+        if query and query not in normalized(company_name(general)) and not any(
+            query in normalized(general.get(key)) for key in ('fullName', 'inn', 'ogrn', 'licenseNumber', 'erulNumber')
+        ):
             continue
         if address and address not in normalized(address_of(general)):
             continue
@@ -251,9 +267,60 @@ def select_records(snapshot, params):
 def preview(general, catalog):
     issued = date_value(general.get('licenseDate'))
     return {
-        'name': company_name(general), 'inn': text(general.get('inn')), 'address': address_of(general),
+        'id': text(general['id']), 'name': company_name(general), 'inn': text(general.get('inn')),
+        'address': address_of(general),
         'number': text(general.get('licenseNumber')), 'erul': text(general.get('erulNumber')),
         'date': issued.isoformat() if issued else '', 'status': status_of(general), 'url': card_url(general),
         'work_titles': work_titles(general, catalog),
         'work_short_titles': work_titles(general, catalog, short=True),
     }
+
+
+def registry_events(general):
+    for field, event, details, dates in EVENTS:
+        for entry in general.get(field) or []:
+            yield {
+                'event': event,
+                'reference': text(entry.get(details[0])),
+                'date': text(entry.get(dates[0])),
+                'end': text(entry.get(dates[1])) if len(dates) > 1 else '',
+                'basis': text(entry.get(details[1])) if len(details) > 1 else '',
+            }
+
+
+def group_licenses(records):
+    groups = {}
+    for general, _ in records:
+        groups.setdefault(company_key(general), []).append(general)
+    return groups
+
+
+def registry_page(snapshot, params, version):
+    records = select_records(snapshot, params)
+    companies = len({company_key(general) for general, _ in records})
+    page = max(1, int(params.get('page', ['1'])[0]))
+    start = (page - 1) * PAGE_SIZE
+    return {
+        'rows': [preview(general, snapshot.works) for general, _ in records[start:start + PAGE_SIZE]],
+        'total': len(records), 'companies': companies,
+        'page': page, 'page_size': PAGE_SIZE, 'version': version,
+    }
+
+
+def license_detail(snapshot, record_id):
+    for general, info in snapshot.records:
+        if text(general['id']) != record_id:
+            continue
+        get = general.get
+        return dict(
+            preview(general, snapshot.works),
+            full_name=text(get('fullName')), ogrn=text(get('ogrn')),
+            licensing_organization=text(get('licensingOrganization')),
+            order_number=text(get('orderNumber')), order_date=text(get('orderDate')),
+            termination_date=text(get('terminationDate')), termination_statement=text(get('terminationStatement')),
+            pcc_date=text(get('pccDate')), duplicate_number=text(get('dublicatNumber')),
+            duplicate_date=text(get('dublicatDate')), status_comment=text((get('lcStatus') or {}).get('comment')),
+            notes=text(get('anotherInfo')), updated=text(info.get('updateDate')),
+            events=list(registry_events(general)),
+        )
+    return None

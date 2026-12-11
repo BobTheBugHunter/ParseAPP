@@ -9,8 +9,8 @@ from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
 from urllib.parse import parse_qs, urlsplit
 
-from registry import PAGE_SIZE, SOURCE, Registry, RegistryError, company_key, preview, select_records
-from registry_workbook import export_workbook
+from registry import SOURCE, Registry, RegistryError, license_detail, registry_page, select_records
+from registry_workbook import CONTACTS_LIMIT, export_contacts, export_workbook, workbook_filename
 
 
 PORT = 8765
@@ -64,7 +64,8 @@ class Handler(BaseHTTPRequestHandler):
             file = DATA / filename
             if file.is_file():
                 return self.send_file(file, XLSX, filename)
-        if path not in ('/api/licenses', '/export.xlsx'):
+        detail = re.fullmatch(r'/api/licenses/(\d+)', path)
+        if not detail and path not in ('/api/licenses', '/export.xlsx'):
             return self.send_json(404, {'error': 'Страница не найдена.'})
         if snapshot is None:
             return self.send_json(409, {'error': 'Сначала загрузите реестр Минкультуры.'})
@@ -72,28 +73,14 @@ class Handler(BaseHTTPRequestHandler):
             params = parse_qs(address.query, keep_blank_values=True, max_num_fields=20)
             if params.get('version', [snapshot.version])[0] != snapshot.version:
                 return self.send_json(409, {'error': 'Реестр обновился. Примените фильтры ещё раз.'})
-            selected = select_records(snapshot, params)
+            if detail:
+                result = license_detail(snapshot, detail[1])
+                if result is None:
+                    return self.send_json(404, {'error': 'Лицензия не найдена.'})
+                return self.send_json(200, result)
             if path == '/api/licenses':
-                page = max(1, int(params.get('page', ['1'])[0]))
-                start = (page - 1) * PAGE_SIZE
-                return self.send_json(200, {
-                    'rows': [preview(general, snapshot.works) for general, _ in selected[start:start+PAGE_SIZE]],
-                    'page': page, 'page_size': PAGE_SIZE, 'total': len(selected),
-                    'companies': len({company_key(general) for general, _ in selected}),
-                    'version': snapshot.version,
-                })
-            if not selected:
-                return self.send_json(404, {'error': 'По выбранным фильтрам лицензии не найдены.'})
-            if not EXPORT_SLOTS.acquire(blocking=False):
-                return self.send_json(503, {'error': 'Две выгрузки уже формируются. Попробуйте через минуту.'})
-            filename = f'minkult-licenses-{snapshot.as_of}.xlsx'
-            try:
-                with TemporaryDirectory() as folder:
-                    result = Path(folder) / filename
-                    export_workbook(snapshot, selected, result)
-                    self.send_file(result, XLSX, filename)
-            finally:
-                EXPORT_SLOTS.release()
+                return self.send_json(200, registry_page(snapshot, params, snapshot.version))
+            return self.serve_export(snapshot, params)
         except (BrokenPipeError, ConnectionResetError):
             return
         except RegistryError as error:
@@ -103,10 +90,45 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self.send_json(500, {'error': 'Не удалось подготовить книгу Excel.'})
 
+    def serve_export(self, snapshot, params, contacts=None):
+        selected = select_records(snapshot, params)
+        if not selected:
+            return self.send_json(404, {'error': 'По выбранным фильтрам лицензии не найдены.'})
+        if not EXPORT_SLOTS.acquire(blocking=False):
+            return self.send_json(503, {'error': 'Две выгрузки уже формируются. Попробуйте через минуту.'})
+        filename = workbook_filename(snapshot, params)
+        try:
+            with TemporaryDirectory() as folder:
+                result = Path(folder) / filename
+                export_workbook(snapshot, selected, result, contacts)
+                self.send_file(result, XLSX, filename)
+        finally:
+            EXPORT_SLOTS.release()
+
     def do_POST(self):
         if not self.allowed() or self.headers.get('X-OKN-Request') != 'local':
             return self.send_json(403, {'error': 'Откройте приложение по локальному адресу.'})
-        if self.path != '/api/refresh':
+        address = urlsplit(self.path)
+        if address.path == '/export.xlsx':
+            snapshot = self.server.registry.snapshot
+            if snapshot is None:
+                return self.send_json(409, {'error': 'Сначала загрузите реестр Минкультуры.'})
+            try:
+                params = parse_qs(address.query, keep_blank_values=True, max_num_fields=20)
+                if params.get('version', [snapshot.version])[0] != snapshot.version:
+                    return self.send_json(409, {'error': 'Реестр обновился. Примените фильтры ещё раз.'})
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 < size <= CONTACTS_LIMIT:
+                    return self.send_json(400, {'error': 'Проверьте размер данных рабочих телефонов.'})
+                contacts = export_contacts(json.loads(self.rfile.read(size)))
+                return self.serve_export(snapshot, params, contacts)
+            except RegistryError as error:
+                return self.send_json(400, {'error': str(error)})
+            except ValueError:
+                return self.send_json(400, {'error': 'Проверьте параметры выгрузки.'})
+            except OSError:
+                return
+        if address.path != '/api/refresh':
             return self.send_json(404, {'error': 'Действие не найдено.'})
         try:
             snapshot = self.server.registry.refresh()

@@ -6,84 +6,160 @@
 <meta name="referrer" content="no-referrer">
 <title>ОКН Партнёры | Реестр лицензий Минкультуры</title>
 <style>
-:root{font:15px/1.45 'Segoe UI',Arial,sans-serif;color:#203937;background:#edf3f1;color-scheme:light}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}main{max-width:1380px;margin:auto;padding:30px 24px 42px}
-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
-.brand{display:flex;align-items:center;gap:14px}.mark{background:#164d4c;color:white;border-radius:12px;padding:14px 11px;font-weight:750}
-h1{font-size:clamp(23px,3vw,31px);line-height:1.15;margin:0}p{margin:5px 0;color:#516664}a{color:#145c56}
-.layout{display:grid;grid-template-columns:305px minmax(0,1fr);gap:14px}.card{background:white;border:1px solid #dce5e2;border-radius:13px;padding:18px;min-width:0}
-h2{font-size:18px;margin:0 0 15px}label{display:block;font-weight:650;margin-bottom:13px}
-input,select,button{font:inherit;border:1px solid #aebfbc;border-radius:7px;background:white;color:#203937;padding:8px 10px}
-input,select{width:100%;margin-top:5px;min-width:0}button{cursor:pointer;font-weight:650}
-button:disabled,fieldset:disabled{opacity:.55;cursor:default}input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #297b73;outline-offset:2px}
-.primary{background:#196460;color:white;border-color:#196460}.actions,.results-bar,.pager{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.results-bar,.pager{justify-content:space-between}.date-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;font-weight:650;margin-bottom:4px}.date-row label{font-weight:400}
-.results-bar{margin-bottom:13px}.notice{margin:0 0 13px;background:#edf5f2;border-radius:7px;padding:9px 11px;overflow-wrap:anywhere}
-.notice[data-error=true]{color:#8e2c32;background:#faecec}
-.table{overflow:auto;max-height:68vh;border:1px solid #e1e9e7;border-radius:7px}.pager{margin-top:14px}
-table{width:100%;border-collapse:collapse;min-width:990px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #e8efed;vertical-align:top}
-th{position:sticky;top:0;background:#edf4f1;z-index:1}td:first-child{min-width:148px}td:nth-child(2),td:nth-child(4),td:nth-child(5){white-space:nowrap}td:nth-child(6){min-width:160px}tr:nth-child(even){background:#f8faf9}
-td small{display:block;color:#586d69;margin-top:3px}.status{border-radius:5px;background:#f0f3f2;padding:2px 6px;white-space:nowrap}.status.active{background:#e5f3ed;color:#135640}
-.works{min-width:220px}.works summary{cursor:pointer;color:#145c56}.works ul{margin:.45rem 0 0;padding-left:1.15rem}.works li+li{margin-top:.35rem}
-@media(max-width:820px){main{padding:16px}.layout{grid-template-columns:1fr}.table{max-height:60vh}header{flex-wrap:wrap}}
+:root{font:14px/1.5 "Segoe UI",Arial,sans-serif;color:#191919;background:#fff;color-scheme:light;--muted:#595959;--line:#dededb;--panel:#f6f6f4}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit;color:inherit}button{cursor:pointer}a{color:inherit}[hidden]{display:none!important}
+:focus-visible{outline:2px solid #222;outline-offset:3px}
+.wrap{width:min(1360px,100%);margin:auto;padding-inline:48px}
+.masthead{border-bottom:1px solid var(--line)}
+.masthead .wrap,.heading,.result-bar,.period,.panel-actions{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.masthead .wrap{min-height:56px;justify-content:flex-start}.brand{font-weight:680;font-size:15px;white-space:nowrap}.masthead .source{margin-left:auto}
+.source{font-size:13px;text-underline-offset:4px}.heading{align-items:flex-end;margin:24px 0 12px}.heading h1{font-size:clamp(25px,3vw,34px);font-weight:680;line-height:1.1;letter-spacing:-.035em;margin:0 0 5px}.heading p{margin:0;color:var(--muted)}
+.btn{background:#fff;border:1px solid #c9c9c7;border-radius:4px;padding:8px 13px;font-weight:620;white-space:nowrap}.btn:hover{background:#eee}.primary{color:white;background:#202020;border-color:#202020}.primary:hover{background:#3a3a3a}.btn:disabled{opacity:.5;cursor:default}
+.navigation{display:flex;align-items:center;gap:16px;margin-left:20px;align-self:stretch}
+.navigation a{display:flex;align-items:center;border-bottom:2px solid transparent;padding:2px 3px 0;text-decoration:none;color:var(--muted);font-weight:570}
+.navigation a[aria-current=page]{border-bottom-color:#1a1a1a;color:#1a1a1a;font-weight:670}
+.filters{padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.searches{margin:5px 0 0;padding-left:0!important}
+.fields{display:grid;grid-template-columns:1.25fr 1fr .8fr 1.15fr auto;align-items:end;gap:10px}
+label{display:grid;gap:5px;font-weight:600;font-size:12px}
+input,select{width:100%;height:37px;min-width:0;background:#fff;border:1px solid #cacac7;border-radius:4px;padding:7px 9px;font-weight:400;font-size:13px}
+.period{justify-content:flex-start;flex-wrap:wrap;margin-top:12px;gap:8px;font-size:12px}
+.period button,.text-button{background:none;border:0;padding:4px 7px;color:var(--muted)}.period button:hover,.text-button:hover{background:#eee}.period button[aria-pressed=true]{background:#eaeae7;color:#181818;font-weight:600}
+.dates{display:flex;gap:8px;align-items:center}.dates input{width:128px}
+.result-bar{margin:12px 0 8px}.result-bar p{margin:0;color:var(--muted)}.result-bar strong{color:#191919;font-weight:650}
+.table{border:1px solid var(--line);border-radius:4px;overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:740px}th,td{text-align:left;padding:11px 15px;border-bottom:1px solid #e8e8e5;vertical-align:middle}th{background:var(--panel);font-weight:650;font-size:12px;color:#444}td{height:65px}tr:last-child td{border-bottom:0}tbody tr:hover{background:#fafaf9}
+th:nth-child(1){width:28%}th:nth-child(2){width:16%}th:nth-child(3){width:38%}td:last-child{width:1%;white-space:nowrap}
+.second{display:block;color:var(--muted);font-size:12px;margin:2px 0 0}.name{font-weight:650;text-align:left;border:0;background:transparent;padding:0}.name:hover,.open:hover{text-decoration:underline;text-underline-offset:3px}
+.status{display:inline-block;font-size:12px;border:1px solid #d5d5d1;border-radius:4px;padding:3px 7px;white-space:nowrap}.status.active{background:#ebebe8;border-color:#ebebe8}
+.open{border:0;background:none;color:#343434;padding:4px 0;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.foot{display:flex;justify-content:space-between;gap:12px;margin:13px 0 24px;font-size:12px;color:var(--muted)}
+dialog{height:100%;max-height:100%;margin:0 0 0 auto;width:min(560px,100%);max-width:100%;border:0;border-left:1px solid #aaa;padding:26px 30px}
+dialog::backdrop{background:#0005}.panel-actions{margin-bottom:20px}.panel-actions .kicker{color:var(--muted);font-size:13px}.close{font-size:20px;line-height:1;padding:5px 8px}
+dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;margin-block:22px}dialog dt{color:var(--muted);font-size:12px}dialog dd{margin:0}dialog h3{margin:20px 0 8px}dialog ol{padding-left:22px;margin-top:0}dialog li+li{margin-top:8px}
+@media(max-width:900px){.wrap{padding-inline:24px}.fields{grid-template-columns:1fr 1fr}.fields button{grid-column:span 2;justify-self:start}}
+@media(max-width:560px){.wrap{padding-inline:15px}.masthead .wrap{min-height:52px}.heading{align-items:flex-start;flex-direction:column;margin:22px 0}.fields{gap:8px}.period{row-gap:5px}.foot{flex-wrap:wrap}dialog{padding:20px}}
+
+[aria-busy=true]{cursor:progress}.annotation{color:var(--muted);max-width:70ch;margin:0 0 12px}.notice{border-left:2px solid #222;margin:12px 0;padding:5px 10px}.notice[data-error=true]{background:var(--panel)}.table{max-height:68vh}.table th{position:sticky;top:0;z-index:1}.table td{overflow-wrap:anywhere}.pager{display:flex;align-items:center;gap:8px}.pager button{font-size:12px;padding:5px 9px}.current{align-self:center}.searches{margin-left:auto}.plain-link{font:inherit;text-underline-offset:3px}.detail-wide{grid-column:1/-1}dialog .event-list{padding-left:0;list-style:none}dialog .event-list li{border-top:1px solid var(--line);padding-top:8px}.detail-loading{margin-top:24px}
+.address-line{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.download-dialog{height:fit-content;max-height:calc(100% - 24px);width:min(490px,calc(100% - 24px));margin:auto;border:1px solid var(--line);border-radius:8px}.form-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}.phone-form{border-block:1px solid var(--line);padding:4px 0 14px;margin:18px 0}.phone-form label+label{margin-top:8px}.phone-form p{margin:8px 0 0}.form-message{color:var(--muted)}.period input[type=date]{margin-block:2px}.download-dialog .period{flex-wrap:wrap}.download-dialog .dates input{width:min(145px,100%)}.download-dialog h2{font-size:23px}
+@media(max-width:600px){.masthead .wrap{flex-wrap:wrap;column-gap:12px}.masthead .source{font-size:11px}.navigation{gap:7px;margin-left:0}.navigation a{font-size:13px}}
+@media(max-width:560px){.table table{min-width:660px}.table[data-view=licenses] table{min-width:0}.table[data-view=licenses] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.table[data-view=licenses] :is(table,tbody){display:block}.table[data-view=licenses] tr{display:grid;grid-template-columns:1fr auto;gap:7px 12px;border-bottom:1px solid var(--line);padding:11px 12px}.table[data-view=licenses] tr:last-child{border-bottom:0}.table[data-view=licenses] td{height:auto;width:auto;border:0;padding:0;min-width:0}.table[data-view=licenses] td:nth-child(2){font-size:12px}.table[data-view=licenses] td:nth-child(3){grid-column:span 2}.table[data-view=licenses] td:nth-child(5){justify-self:end}.period .searches{margin-left:0}.period .btn{font-size:12px}}
 </style>
 </head>
 <body>
-<main>
-<header>
-  <div class="brand"><div class="mark" aria-hidden="true">ОКН</div><div>
-    <h1>Реестр лицензий Минкультуры</h1>
-    <p>Лицензиаты по сохранению объектов культурного наследия</p>
-  </div></div>
-  <button id="refresh" type="button">Загрузить реестр</button>
+<header class="masthead">
+  <div class="wrap">
+    <div class="brand">ОКН Партнёры</div>
+    <nav class="navigation" aria-label="Разделы">
+      <a id="licenses-link" href="#licenses" aria-current="page">Лицензии</a>
+      <a id="tenders-link" href="#tenders">Тендеры</a>
+    </nav>
+    <a class="source" href="https://opendata.mkrf.ru/opendata/7705851331-heritage_safekeeping_licenses/" target="_blank" rel="noopener">Источник Минкультуры ↗</a>
+  </div>
 </header>
-<p id="notice" class="notice" role="status">Проверяем локальную копию реестра…</p>
-<div class="layout">
-<section class="card" aria-labelledby="filter-title">
-  <h2 id="filter-title">Фильтры</h2>
-  <form id="filters">
-    <fieldset id="filter-fields" disabled>
-      <label>Лицензиат или номер<input name="query" type="search" maxlength="200" placeholder="Название, ИНН или лицензия"></label>
-      <label>Регион или город в адресе<input name="address" type="search" maxlength="200" placeholder="Например, Сургут"></label>
-      <label>Статус лицензии<select id="status-options" name="status"><option value="">Все статусы</option></select></label>
-      <label>Вид работ<select id="work-options" name="work"><option value="">Все виды работ</option></select></label>
-      <fieldset><legend>Дата получения лицензии</legend>
-        <div class="date-row"><label>С<input name="from" type="date"></label><label>По<input name="to" type="date"></label></div>
-      </fieldset>
-      <div class="actions"><button class="primary" type="submit">Найти лицензии</button><button type="reset">Сбросить</button></div>
+<main class="wrap">
+<div id="registry-view">
+  <div class="heading">
+    <div><h1>Реестр лицензий</h1><p id="snapshot">Сохранение объектов культурного наследия</p></div>
+    <button id="refresh" class="btn" type="button">Загрузить реестр</button>
+  </div>
+  <form class="filters" id="filters">
+    <fieldset id="filter-fields" disabled style="border:0;min-width:0;margin:0;padding:0">
+      <div class="fields">
+        <label>Лицензиат или номер<input name="query" type="search" maxlength="200" placeholder="Название, ИНН или лицензия"></label>
+        <label>Регион или город<input name="address" type="search" maxlength="200" placeholder="Например, Сургут"></label>
+        <label>Статус<select name="status"><option value="">Все статусы</option></select></label>
+        <label>Вид работ<select name="work"><option value="">Все виды работ</option></select></label>
+        <button class="btn" type="submit">Применить</button>
+      </div>
+      <button class="text-button searches" type="reset">Сбросить фильтры</button>
     </fieldset>
   </form>
-</section>
-<section class="card" aria-label="Результаты">
-  <div class="results-bar">
-    <div><h2 style="margin:0">Лицензии</h2><p id="count" aria-live="polite"></p></div>
-    <button id="export" class="primary" type="button" disabled>Скачать Excel</button>
-  </div>
-  <div id="table" class="table" hidden>
-    <table><thead><tr><th>Лицензиат</th><th>ИНН</th><th>Номер лицензии</th><th>Дата получения</th><th>Статус</th><th>Адрес</th><th>Виды работ по лицензии</th><th>Источник</th></tr></thead>
-    <tbody id="results"></tbody></table>
-  </div>
-  <div id="pager" class="pager" hidden>
-    <button id="previous" type="button">Назад</button><span id="page-number"></span><button id="next" type="button">Дальше</button>
-  </div>
-  <p id="empty">Загрузите официальный реестр, чтобы увидеть лицензии.</p>
-</section>
+  <p id="notice" class="notice" role="status">Загружаем реестр…</p>
+  <section id="records" aria-label="Результаты поиска">
+    <div class="result-bar">
+      <p id="count" aria-live="polite"></p>
+      <button id="export" class="btn primary" type="button" disabled>Скачать Excel ↓</button>
+    </div>
+    <div id="table" class="table" data-view="licenses" hidden>
+      <table><thead><tr><th>Лицензиат</th><th>Номер и дата получения</th><th>Виды работ по лицензии</th><th>Статус</th><th></th></tr></thead><tbody id="results"></tbody></table>
+    </div>
+    <p id="empty" class="annotation" hidden></p>
+    <div class="foot">
+      <span id="range"></span>
+      <div id="pager" class="pager" hidden>
+        <button id="previous" class="btn" type="button">Назад</button>
+        <span id="page-number" class="current"></span>
+        <button id="next" class="btn" type="button">Дальше</button>
+      </div>
+    </div>
+  </section>
 </div>
-<p style="margin-top:13px"><a id="source" href="https://opendata.mkrf.ru/opendata/7705851331-heritage_safekeeping_licenses/" target="_blank" rel="noopener">Официальный реестр Минкультуры</a></p>
+<section id="tenders-view" hidden>
+  <div class="heading"><div><h1>Тендеры</h1><p>Поиск закупок по реставрации и сохранению объектов культурного наследия появится в этом разделе.</p></div></div>
+</section>
 </main>
+<dialog id="detail" aria-labelledby="detail-name">
+  <div class="panel-actions"><span class="kicker" id="detail-number"></span><button class="btn close" id="close" type="button" aria-label="Закрыть">×</button></div>
+  <h2 id="detail-name">Карточка лицензии</h2>
+  <div id="detail-content" class="detail-loading" role="status"></div>
+</dialog>
+<dialog id="download" class="download-dialog" aria-labelledby="download-title">
+  <form id="download-form">
+    <div class="panel-actions"><h2 id="download-title">Выгрузка Excel</h2><button class="btn close" id="close-download" type="button" aria-label="Закрыть">×</button></div>
+    <strong>Дата получения лицензии</strong>
+    <div class="period" aria-label="Период выгрузки">
+      <button type="button" data-years="" aria-pressed="true">За всё время</button>
+      <button type="button" data-years="1" aria-pressed="false">За год</button>
+      <button type="button" data-years="2" aria-pressed="false">За 2 года</button>
+      <button type="button" data-years="3" aria-pressed="false">За 3 года</button>
+      <button type="button" data-years="4" aria-pressed="false">За 4 года</button>
+      <button type="button" data-years="5" aria-pressed="false">За 5 лет</button>
+      <button type="button" id="custom" aria-pressed="false" aria-controls="dates">Свой период</button>
+      <div class="dates" id="dates" hidden><label>С<input name="from" type="date"></label><label>По<input name="to" type="date"></label></div>
+    </div>
+    <p id="download-range" class="form-message"></p>
+    <p class="form-message">Фильтры таблицы будут применены к выгрузке.</p>
+    <div class="form-actions"><button class="btn primary" id="download-submit" type="submit">Скачать файл</button></div>
+    <p id="download-status" class="form-message" role="status" hidden></p>
+  </form>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
-const number = new Intl.NumberFormat('ru-RU');
-let metadata = null;
-let current = null;
+const filters = $('filters');
+const downloadForm = $('download-form');
+const periods = Array.from(document.querySelectorAll('[data-years], #custom'));
+const format = new Intl.NumberFormat('ru-RU');
+const dateLabel = value => /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10).split('-').reverse().join('.') : value;
+const statusLabel = value => ({действующая: 'Действует', прекращена: 'Прекращена', приостановлена: 'Приостановлена'})[value] || value;
+const contactsKey = 'parseapp.contacts.v1';
+const contacts = Object.create(null);
+try { Object.assign(contacts, JSON.parse(localStorage.getItem(contactsKey) || '{}')); } catch {}
 let applied = new URLSearchParams();
+let metadata;
+let current;
 let sequence = 0;
-const displayedDate = value => value ? value.split('-').reverse().join('.') : '';
+let detailSequence = 0;
+
+function make(tag, text = '', className = '') {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  element.className = className;
+  return element;
+}
+
+function action(label, handler, className = 'open') {
+  const button = make('button', label, className);
+  button.type = 'button';
+  button.addEventListener('click', handler);
+  return button;
+}
 
 function message(text, error = false) {
   $('notice').textContent = text;
   $('notice').dataset.error = error;
+  $('notice').hidden = !text;
 }
 
 async function request(path, options) {
@@ -95,138 +171,322 @@ async function request(path, options) {
   return response;
 }
 
-function displayMetadata() {
-  if (!metadata?.version) return;
-  const notice = metadata.notice ? ' ' + metadata.notice : '';
-  message(`Официальная выгрузка от ${displayedDate(metadata.as_of)}. ${number.format(metadata.records)} лицензий и ${number.format(metadata.companies)} лицензиатов.${notice}`);
-}
-
 function setMetadata(data) {
   metadata = data;
-  const fields = $('filter-fields');
-  fields.disabled = !data.version;
+  $('filter-fields').disabled = !data.version;
   if (!data.version) return message('Загрузите официальный реестр Минкультуры.');
+  $('snapshot').textContent = `Сохранение объектов культурного наследия · данные от ${dateLabel(data.as_of)}`;
   $('refresh').textContent = 'Обновить реестр';
-  for (const [id, options] of [
-    ['status-options', data.statuses.map(item => [item, item])],
-    ['work-options', Object.entries(data.works).sort(([a],[b]) => Number(b.startsWith('new')) - Number(a.startsWith('new')) || a.localeCompare(b, 'ru', {numeric:true}))
-      .map(([code, title]) => [code, (code.startsWith('new') ? '' : 'Прежний: ') + title])],
+  for (const [select, choices] of [
+    [filters.elements.status, data.statuses.map(item => [item, statusLabel(item)])],
+    [filters.elements.work, Object.entries(data.works)
+      .sort(([a],[b]) => Number(b.startsWith('new')) - Number(a.startsWith('new')) || a.localeCompare(b, 'ru', {numeric:true}))
+      .map(([code, title]) => [code, code.startsWith('new') ? title : `Прежний перечень — ${title}`])],
   ]) {
-    const select = $(id);
     const value = select.value;
     select.options.length = 1;
-    for (const [key, title] of options) select.add(new Option(title, key));
-    if (options.some(([code]) => code === value)) select.value = value;
+    for (const [key, title] of choices) select.add(new Option(title, key));
+    if (choices.some(([key]) => key === value)) select.value = value;
   }
-  displayMetadata();
+  message(data.notice || '');
+}
+
+function showPanel(items, heading, content) {
+  if (!items.length) return;
+  $('detail-content').append(make('h3', heading), content);
+}
+
+function phoneForm(item) {
+  const form = make('form', '', 'phone-form');
+  const phone = make('input');
+  phone.type = 'tel';
+  phone.maxLength = 40;
+  phone.required = true;
+  phone.placeholder = '+7 (___) ___-__-__';
+  const source = make('input');
+  source.type = 'url';
+  source.maxLength = 1024;
+  source.required = true;
+  source.placeholder = 'https://…';
+  phone.value = contacts[item.inn]?.phone || '';
+  source.value = contacts[item.inn]?.source || '';
+  const phoneLabel = make('label', 'Рабочий телефон');
+  const sourceLabel = make('label', 'Ссылка на страницу с номером');
+  phoneLabel.append(phone);
+  sourceLabel.append(source);
+  const message = make('p', 'Сохраняется в этом браузере и добавляется в Excel.', 'form-message');
+  message.setAttribute('role', 'status');
+  const actions = make('div', '', 'form-actions');
+  const save = make('button', 'Сохранить', 'btn');
+  save.type = 'submit';
+  const find = make('a', 'Поиск по ИНН ↗', 'plain-link');
+  find.href = 'https://yandex.ru/search/?' + new URLSearchParams({text: `"${item.inn}" ${item.name} рабочий телефон`});
+  find.target = '_blank';
+  find.rel = 'noopener';
+  function persist(text) {
+    try {
+      localStorage.setItem(contactsKey, JSON.stringify(contacts));
+      message.textContent = text;
+    } catch { message.textContent = 'Хранилище браузера недоступно. Номер доступен до закрытия страницы.'; }
+    if (current) renderRows(current.rows);
+  }
+  const remove = action('Удалить', () => {
+    delete contacts[item.inn];
+    phone.value = source.value = '';
+    remove.hidden = true;
+    persist('Рабочий телефон удалён.');
+  }, 'text-button');
+  remove.hidden = !contacts[item.inn];
+  actions.append(save, remove, find);
+  form.append(phoneLabel, sourceLabel, actions, message);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const digits = phone.value.replace(/\D/g,'').length;
+    if (!/^[+\d ()-]+$/.test(phone.value.trim()) || digits < 7 || digits > 15) {
+      message.textContent = 'Введите рабочий телефон с 7–15 цифрами.';
+      return;
+    }
+    const url = new URL(source.value);
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
+      message.textContent = 'Укажите ссылку на публичную страницу с номером.';
+      return;
+    }
+    contacts[item.inn] = {phone: phone.value.trim(), source: url.href};
+    remove.hidden = false;
+    persist('Рабочий телефон сохранён.');
+  });
+  return form;
+}
+
+async function showDetail(id) {
+  const sequenceId = ++detailSequence;
+  const dialog = $('detail');
+  $('detail-name').textContent = 'Карточка лицензии';
+  $('detail-number').textContent = '';
+  $('detail-content').textContent = 'Загружаем карточку…';
+  dialog.showModal();
+  try {
+    const params = new URLSearchParams({version: current.version});
+    const item = await (await request(`/api/licenses/${id}?${params}`)).json();
+    if (sequenceId !== detailSequence || !dialog.open) return;
+    $('detail-name').textContent = item.name || 'Карточка лицензии';
+    $('detail-number').textContent = item.number || item.erul;
+    const facts = make('dl');
+    for (const [label, value, wide] of [
+      ['ИНН', item.inn], ['ОГРН / ОГРНИП', item.ogrn],
+      ['Дата получения', dateLabel(item.date)], ['Статус', statusLabel(item.status)],
+      ['Номер ЕРУЛ', item.erul], ['Дата изменения', dateLabel(item.updated)],
+      ['Полное наименование', item.full_name !== item.name ? item.full_name : '', true],
+      ['Адрес', item.address, true], ['Лицензирующий орган', item.licensing_organization, true],
+      ['Номер приказа', item.order_number], ['Дата приказа', dateLabel(item.order_date)],
+      ['Срок подтверждения соответствия', dateLabel(item.pcc_date)],
+      ['Дата прекращения', dateLabel(item.termination_date)],
+      ['Основание прекращения', item.termination_statement, true],
+      ['Номер дубликата', item.duplicate_number], ['Дата выдачи дубликата', dateLabel(item.duplicate_date)],
+      ['Комментарий к статусу', item.status_comment, true], ['Иные сведения', item.notes, true],
+    ]) {
+      if (!value) continue;
+      const fact = make('div', '', wide ? 'detail-wide' : '');
+      fact.append(make('dt', label), make('dd', value));
+      facts.append(fact);
+    }
+    $('detail-content').replaceChildren(facts);
+    if (/^\d{10}(?:\d{2})?$/.test(item.inn)) $('detail-content').append(phoneForm(item));
+    const works = make('ol');
+    for (const title of item.work_titles) works.append(make('li', title));
+    showPanel(item.work_titles, 'Виды работ по лицензии', works);
+    if (!item.work_titles.length) $('detail-content').append(make('p', 'Виды работ в реестре не указаны.'));
+    const events = make('ul', '', 'event-list');
+    for (const event of item.events) {
+      const row = make('li');
+      row.append(make('strong', event.event), make('span', [event.date, event.end].filter(Boolean).map(dateLabel).join(' — '), 'second'));
+      for (const text of [event.reference, event.basis].filter(Boolean)) row.append(make('div', text));
+      events.append(row);
+    }
+    showPanel(item.events, 'Приказы и проверки', events);
+    const source = make('a', 'Карточка Минкультуры ↗', 'plain-link');
+    source.href = item.url;
+    source.target = '_blank';
+    source.rel = 'noopener';
+    $('detail-content').append(source);
+  } catch (error) {
+    if (sequenceId === detailSequence && dialog.open) $('detail-content').textContent = error.message;
+  }
 }
 
 function appendRow(item) {
-  const row = $('results').insertRow();
-  for (const value of [item.name, item.inn, item.number || item.erul, displayedDate(item.date), item.status, item.address]) {
-    row.insertCell().textContent = value || '—';
-  }
-  if (item.number && item.erul) {
-    const second = document.createElement('small');
-    second.textContent = item.erul;
-    row.cells[2].append(second);
-  }
-  const status = document.createElement('span');
-  status.className = 'status' + (item.status === 'действующая' ? ' active' : '');
-  status.textContent = item.status || '—';
-  row.cells[4].replaceChildren(status);
-  const works = row.insertCell();
-  works.className = 'works';
-  if (item.work_titles.length) {
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
-    const [first, ...others] = item.work_short_titles;
-    summary.textContent = first + (others.length ? ` (+${others.length})` : '');
-    const list = document.createElement('ul');
-    for (const title of item.work_titles) {
-      const line = document.createElement('li');
-      line.textContent = title;
-      list.append(line);
-    }
-    details.append(summary, list);
-    works.append(details);
-  } else works.textContent = 'Виды работ не указаны';
-  const link = document.createElement('a');
-  link.href = item.url;
-  link.target = '_blank';
-  link.rel = 'noopener';
-  link.textContent = 'Карточка';
-  row.insertCell().append(link);
+  const line = $('results').insertRow();
+  const cell = (...items) => line.insertCell().append(...items);
+  const open = () => showDetail(item.id);
+  const phone = contacts[item.inn]?.phone;
+  cell(action(item.name || 'Лицензиат', open, 'name'),
+       make('span', [item.inn && `ИНН ${item.inn}`, item.address].filter(Boolean).join(' · '), 'second address-line'),
+       ...(phone ? [make('span', phone, 'second')] : []));
+  cell(item.number || item.erul || '—', make('span', dateLabel(item.date), 'second'));
+  const [first, ...others] = item.work_short_titles;
+  cell(first || 'Виды работ не указаны', ...(others.length ? [make('span', `Другие виды — ${others.length}`, 'second')] : []));
+  cell(make('span', statusLabel(item.status) || '—', 'status' + (item.status === 'действующая' ? ' active' : '')));
+  cell(action('Открыть', open));
+}
+
+function renderRows(rows) {
+  $('results').replaceChildren();
+  rows.forEach(appendRow);
 }
 
 async function loadPage(page = 1) {
   const id = ++sequence;
   const params = new URLSearchParams(applied);
   params.set('page', page);
-  $('export').disabled = true;
+  current = null;
+  $('records').setAttribute('aria-busy', 'true');
+  $('count').textContent = 'Загружаем…';
+  for (const element of ['export', 'previous', 'next']) $(element).disabled = true;
+  $('table').hidden = $('pager').hidden = $('empty').hidden = true;
+  $('range').textContent = '';
   try {
     const data = await (await request('/api/licenses?' + params)).json();
     if (id !== sequence) return;
     current = data;
-    $('results').replaceChildren();
-    data.rows.forEach(appendRow);
+    renderRows(data.rows);
+    $('table').scrollTop = 0;
     $('table').hidden = !data.rows.length;
     const pages = Math.ceil(data.total / data.page_size);
     $('pager').hidden = pages <= 1;
     $('previous').disabled = data.page <= 1;
     $('next').disabled = data.page >= pages;
-    $('page-number').textContent = `Страница ${data.page} из ${pages}`;
+    $('page-number').textContent = `${data.page} из ${pages}`;
+    const start = (data.page - 1) * data.page_size;
+    $('range').textContent = data.rows.length ? `${format.format(start + 1)}–${format.format(start + data.rows.length)} из ${format.format(data.total)}` : '';
     $('empty').hidden = Boolean(data.rows.length);
-    $('empty').textContent = 'По этим фильтрам лицензии не найдены.';
-    $('count').textContent = `Лицензий ${number.format(data.total)} · лицензиатов ${number.format(data.companies)}`;
+    $('empty').textContent = 'По этим фильтрам совпадений нет.';
+    $('count').replaceChildren(make('strong', `Лицензий: ${format.format(data.total)}`));
+    $('count').append(` · лицензиатов: ${format.format(data.companies)}`);
     $('export').disabled = !data.total;
-    displayMetadata();
+    message(metadata.notice || '');
   } catch (error) {
-    if (id === sequence) message(error.message, true);
+    if (id === sequence) {
+      $('count').textContent = '';
+      message(error.message, true);
+    }
+  } finally {
+    if (id === sequence) $('records').removeAttribute('aria-busy');
   }
 }
 
-$('filters').addEventListener('submit', event => {
+function choosePeriod(button) {
+  for (const period of periods) period.setAttribute('aria-pressed', period === button);
+  $('dates').hidden = button.id !== 'custom';
+}
+
+function isoDate(date) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part, index) => String(part).padStart(index ? 2 : 4, '0')).join('-');
+}
+
+for (const button of periods) button.addEventListener('click', () => {
+  choosePeriod(button);
+  if (button.id === 'custom') {
+    downloadForm.elements.from.focus();
+    return;
+  }
+  const years = Number(button.dataset.years);
+  const end = new Date();
+  const start = new Date(end.getFullYear() - years, end.getMonth(), 1);
+  const daysInMonth = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+  start.setDate(Math.min(end.getDate(), daysInMonth));
+  downloadForm.elements.from.value = years ? isoDate(start) : '';
+  downloadForm.elements.to.value = years ? isoDate(end) : '';
+  displayDownloadRange();
+});
+
+function displayDownloadRange() {
+  const start = downloadForm.elements.from.value;
+  const end = downloadForm.elements.to.value;
+  $('download-range').textContent = [
+    start && `с ${dateLabel(start)}`, end && `по ${dateLabel(end)}`,
+  ].filter(Boolean).join(' ') || 'Все даты получения';
+}
+
+downloadForm.addEventListener('change', displayDownloadRange);
+
+function showSection() {
+  const tenders = location.hash === '#tenders';
+  $('registry-view').hidden = tenders;
+  $('tenders-view').hidden = !tenders;
+  $('licenses-link').setAttribute('aria-current', tenders ? 'false' : 'page');
+  $('tenders-link').setAttribute('aria-current', tenders ? 'page' : 'false');
+}
+window.addEventListener('hashchange', showSection);
+showSection();
+
+filters.addEventListener('submit', event => {
   event.preventDefault();
-  applied = new URLSearchParams(new FormData(event.currentTarget));
+  applied = new URLSearchParams(new FormData(filters));
   loadPage();
 });
-$('filters').addEventListener('reset', () => {
+filters.addEventListener('reset', () => {
   applied = new URLSearchParams();
   loadPage();
 });
 $('previous').addEventListener('click', () => loadPage(current.page - 1));
 $('next').addEventListener('click', () => loadPage(current.page + 1));
+$('close').addEventListener('click', () => $('detail').close());
+$('close-download').addEventListener('click', () => $('download').close());
+
 $('refresh').addEventListener('click', async () => {
   $('refresh').disabled = true;
   message('Загружаем официальную выгрузку Минкультуры…');
   try {
-    const data = await (await request('/api/refresh', {method:'POST', headers:{'X-OKN-Request':'local'}})).json();
-    setMetadata(data);
-    applied = new URLSearchParams(new FormData($('filters')));
+    setMetadata(await (await request('/api/refresh', {method:'POST', headers:{'X-OKN-Request':'local'}})).json());
     await loadPage();
   } catch (error) {
-    const cached = metadata?.as_of ? ` Доступна локальная копия от ${displayedDate(metadata.as_of)}.` : '';
-    message(error.message + cached, true);
+    message(error.message + (metadata?.as_of ? ` Доступна копия от ${dateLabel(metadata.as_of)}.` : ''), true);
   } finally { $('refresh').disabled = false; }
 });
-$('export').addEventListener('click', async () => {
+
+$('export').addEventListener('click', () => {
+  displayDownloadRange();
+  $('download').showModal();
+});
+
+downloadForm.addEventListener('submit', async event => {
+  event.preventDefault();
   const params = new URLSearchParams(applied);
   params.set('version', current.version);
+  for (const name of ['from', 'to']) {
+    const value = downloadForm.elements[name].value;
+    if (value) params.set(name, value);
+  }
+  const status = $('download-status');
+  status.hidden = false;
+  if (params.get('from') && params.get('to') && params.get('from') > params.get('to')) {
+    status.textContent = 'Дата начала должна быть не позже даты окончания.';
+    return;
+  }
+  status.textContent = 'Готовим Excel…';
+  $('download-submit').disabled = true;
   $('export').disabled = true;
-  message('Готовим Excel для всех лицензий по выбранным фильтрам…');
   try {
-    const response = await request('/export.xlsx?' + params);
+    const options = Object.keys(contacts).length ? {
+      method:'POST', headers:{'X-OKN-Request':'local','Content-Type':'application/json'},
+      body: JSON.stringify(contacts),
+    } : undefined;
+    const response = await request('/export.xlsx?' + params, options);
     const href = URL.createObjectURL(await response.blob());
-    const link = document.createElement('a');
+    const link = make('a');
     link.href = href;
     link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'minkult-licenses.xlsx';
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 10000);
-    displayMetadata();
+    status.hidden = true;
+    $('download').close();
   } catch (error) {
-    message(error.message, true);
-  } finally { $('export').disabled = !current?.total; }
+    status.textContent = error.message;
+  } finally {
+    $('download-submit').disabled = false;
+    $('export').disabled = !current?.total;
+  }
 });
 
 request('/api/registry').then(response => response.json()).then(data => {
