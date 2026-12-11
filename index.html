@@ -19,13 +19,21 @@
 .navigation a{display:flex;align-items:center;border-bottom:2px solid transparent;padding:2px 3px 0;text-decoration:none;color:var(--muted);font-weight:570}
 .navigation a[aria-current=page]{border-bottom-color:#1a1a1a;color:#1a1a1a;font-weight:670}
 .filters{padding:10px 0 12px;border-bottom:1px solid var(--line)}
-.searches{margin:5px 0 0;padding-left:0!important}
+.searches{margin:0 0 4px;white-space:nowrap}
 .fields{display:grid;grid-template-columns:1.25fr 1fr .8fr 1.15fr auto;align-items:end;gap:10px}
 label{display:grid;gap:5px;font-weight:600;font-size:12px}
 input,select{width:100%;height:37px;min-width:0;background:#fff;border:1px solid #cacac7;border-radius:4px;padding:7px 9px;font-weight:400;font-size:13px}
-.period{justify-content:flex-start;flex-wrap:wrap;margin-top:12px;gap:8px;font-size:12px}
-.period button,.text-button{background:none;border:0;padding:4px 7px;color:var(--muted)}.period button:hover,.text-button:hover{background:#eee}.period button[aria-pressed=true]{background:#eaeae7;color:#181818;font-weight:600}
-.dates{display:flex;gap:8px;align-items:center}.dates input{width:128px}
+.period{justify-content:flex-start;align-items:flex-end;flex-wrap:wrap;margin-top:12px;gap:10px 18px;font-size:13px}
+.dates{display:grid;grid-template-columns:repeat(2,minmax(0,148px));gap:10px}
+.dates label{min-width:0}
+.presets{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:2px 0}
+.presets button,.text-button{background:none;border:0;border-radius:4px;padding:7px 9px;color:var(--muted)}
+.presets button:hover,.text-button:hover{background:#eee}
+.presets button[aria-pressed=true]{background:#222;color:white}
+.period-title{font-size:12px;font-weight:600;margin:0 0 5px}
+.period-group{min-width:0}
+.download-dialog .period-group{width:100%}
+@media(max-width:560px){.period-group,.dates{width:100%}.dates{grid-template-columns:1fr 1fr}.presets{gap:4px}.presets button{padding:7px}}
 .result-bar{margin:12px 0 8px}.result-bar p{margin:0;color:var(--muted)}.result-bar strong{color:#191919;font-weight:650}
 .table{border:1px solid var(--line);border-radius:4px;overflow:auto}
 table{width:100%;border-collapse:collapse;min-width:740px}th,td{text-align:left;padding:11px 15px;border-bottom:1px solid #e8e8e5;vertical-align:middle}th{background:var(--panel);font-weight:650;font-size:12px;color:#444}td{height:65px}tr:last-child td{border-bottom:0}tbody tr:hover{background:#fafaf9}
@@ -73,7 +81,26 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
         <label>Вид работ<select name="work"><option value="">Все виды работ</option></select></label>
         <button class="btn" type="submit">Применить</button>
       </div>
-      <button class="text-button searches" type="reset">Сбросить фильтры</button>
+      <div class="period">
+        <div class="period-group">
+          <div class="dates">
+            <label>Дата получения с<input name="from" type="date"></label>
+            <label>По<input name="to" type="date" aria-label="Дата получения по"></label>
+          </div>
+        </div>
+        <div class="period-group">
+          <p class="period-title">Прошлые календарные годы</p>
+          <div class="presets" role="group" aria-label="Быстрый выбор периода">
+            <button type="button" data-years="1">Прошлый год</button>
+            <button type="button" data-years="2">2 года</button>
+            <button type="button" data-years="3">3 года</button>
+            <button type="button" data-years="4">4 года</button>
+            <button type="button" data-years="5">5 лет</button>
+            <button type="button" data-years="">За всё время</button>
+          </div>
+        </div>
+        <button class="text-button searches" type="reset">Сбросить фильтры</button>
+      </div>
     </fieldset>
   </form>
   <p id="notice" class="notice" role="status">Загружаем реестр…</p>
@@ -108,19 +135,8 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
 <dialog id="download" class="download-dialog" aria-labelledby="download-title">
   <form id="download-form">
     <div class="panel-actions"><h2 id="download-title">Выгрузка Excel</h2><button class="btn close" id="close-download" type="button" aria-label="Закрыть">×</button></div>
-    <strong>Дата получения лицензии</strong>
-    <div class="period" aria-label="Период выгрузки">
-      <button type="button" data-years="" aria-pressed="true">За всё время</button>
-      <button type="button" data-years="1" aria-pressed="false">За год</button>
-      <button type="button" data-years="2" aria-pressed="false">За 2 года</button>
-      <button type="button" data-years="3" aria-pressed="false">За 3 года</button>
-      <button type="button" data-years="4" aria-pressed="false">За 4 года</button>
-      <button type="button" data-years="5" aria-pressed="false">За 5 лет</button>
-      <button type="button" id="custom" aria-pressed="false" aria-controls="dates">Свой период</button>
-      <div class="dates" id="dates" hidden><label>С<input name="from" type="date"></label><label>По<input name="to" type="date"></label></div>
-    </div>
-    <p id="download-range" class="form-message"></p>
-    <p class="form-message">Фильтры таблицы будут применены к выгрузке.</p>
+    <div class="period" id="export-period"></div>
+    <p class="form-message">Здесь можно изменить период только для файла Excel.</p>
     <div class="form-actions"><button class="btn primary" id="download-submit" type="submit">Скачать файл</button></div>
     <p id="download-status" class="form-message" role="status" hidden></p>
   </form>
@@ -129,7 +145,10 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
 const $ = id => document.getElementById(id);
 const filters = $('filters');
 const downloadForm = $('download-form');
-const periods = Array.from(document.querySelectorAll('[data-years], #custom'));
+for (const group of filters.querySelectorAll('.period-group')) {
+  const copy = group.cloneNode(true);
+  $('export-period').append(copy);
+}
 const format = new Intl.NumberFormat('ru-RU');
 const dateLabel = value => /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10).split('-').reverse().join('.') : value;
 const statusLabel = value => ({действующая: 'Действует', прекращена: 'Прекращена', приостановлена: 'Приостановлена'})[value] || value;
@@ -374,41 +393,36 @@ async function loadPage(page = 1) {
   }
 }
 
-function choosePeriod(button) {
-  for (const period of periods) period.setAttribute('aria-pressed', period === button);
-  $('dates').hidden = button.id !== 'custom';
+function calendarPeriod(years) {
+  if (!years) return ['', ''];
+  const year = new Date().getFullYear();
+  return [`${year - years}-01-01`, `${year - 1}-12-31`];
 }
 
-function isoDate(date) {
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part, index) => String(part).padStart(index ? 2 : 4, '0')).join('-');
-}
-
-for (const button of periods) button.addEventListener('click', () => {
-  choosePeriod(button);
-  if (button.id === 'custom') {
-    downloadForm.elements.from.focus();
-    return;
+function syncPeriod(form) {
+  const {from, to} = form.elements;
+  const reversed = from.valueAsNumber > to.valueAsNumber;
+  to.setCustomValidity(reversed ? 'Дата окончания должна быть не раньше даты начала.' : '');
+  for (const button of form.querySelectorAll('[data-years]')) {
+    const [start, end] = calendarPeriod(Number(button.dataset.years));
+    button.setAttribute('aria-pressed', from.value === start && to.value === end);
   }
-  const years = Number(button.dataset.years);
-  const end = new Date();
-  const start = new Date(end.getFullYear() - years, end.getMonth(), 1);
-  const daysInMonth = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
-  start.setDate(Math.min(end.getDate(), daysInMonth));
-  downloadForm.elements.from.value = years ? isoDate(start) : '';
-  downloadForm.elements.to.value = years ? isoDate(end) : '';
-  displayDownloadRange();
-});
-
-function displayDownloadRange() {
-  const start = downloadForm.elements.from.value;
-  const end = downloadForm.elements.to.value;
-  $('download-range').textContent = [
-    start && `с ${dateLabel(start)}`, end && `по ${dateLabel(end)}`,
-  ].filter(Boolean).join(' ') || 'Все даты получения';
 }
 
-downloadForm.addEventListener('change', displayDownloadRange);
+for (const form of [filters, downloadForm]) {
+  for (const button of form.querySelectorAll('[data-years]')) {
+    button.addEventListener('click', () => {
+      const {from, to} = form.elements;
+      [from.value, to.value] = calendarPeriod(Number(button.dataset.years));
+      syncPeriod(form);
+      if (form === filters) filters.requestSubmit();
+    });
+  }
+  for (const input of form.querySelectorAll('input[type=date]')) {
+    input.addEventListener('input', () => syncPeriod(form));
+  }
+  syncPeriod(form);
+}
 
 function showSection() {
   const tenders = location.hash === '#tenders';
@@ -426,6 +440,9 @@ filters.addEventListener('submit', event => {
   loadPage();
 });
 filters.addEventListener('reset', () => {
+  filters.elements.from.value = '';
+  filters.elements.to.value = '';
+  syncPeriod(filters);
   applied = new URLSearchParams();
   loadPage();
 });
@@ -446,7 +463,12 @@ $('refresh').addEventListener('click', async () => {
 });
 
 $('export').addEventListener('click', () => {
-  displayDownloadRange();
+  if (!filters.reportValidity()) return;
+  for (const name of ['from', 'to']) {
+    downloadForm.elements[name].value = filters.elements[name].value;
+  }
+  syncPeriod(downloadForm);
+  $('download-status').hidden = true;
   $('download').showModal();
 });
 
@@ -457,13 +479,10 @@ downloadForm.addEventListener('submit', async event => {
   for (const name of ['from', 'to']) {
     const value = downloadForm.elements[name].value;
     if (value) params.set(name, value);
+    else params.delete(name);
   }
   const status = $('download-status');
   status.hidden = false;
-  if (params.get('from') && params.get('to') && params.get('from') > params.get('to')) {
-    status.textContent = 'Дата начала должна быть не позже даты окончания.';
-    return;
-  }
   status.textContent = 'Готовим Excel…';
   $('download-submit').disabled = true;
   $('export').disabled = true;
