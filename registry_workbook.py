@@ -1,0 +1,180 @@
+"""Write the selected registry records and their related public details to Excel."""
+
+from datetime import date
+from textwrap import wrap as split_lines
+
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+from openpyxl.workbook.properties import CalcProperties
+
+from registry import (
+    SOURCE, address_of, card_url, company_key, company_name, date_value, status_of, text, work_codes, work_titles,
+)
+
+
+HEADER_FILL = PatternFill('solid', fgColor='DCEBE8')
+HEADER_FONT = Font(name='Helvetica Neue', size=10, color='164D4C', bold=True)
+BODY_FONT = Font(name='Helvetica Neue', size=10, color='203937')
+LINK_FONT = Font(name='Helvetica Neue', size=10, color='145C76', underline='single')
+TITLE_FONT = Font(name='Helvetica Neue', size=14, color='164D4C', bold=True)
+MIDDLE = Alignment(vertical='center')
+WRAP = Alignment(vertical='top', wrap_text=True)
+DATE_FORMAT = 'dd.mm.yyyy'
+
+EVENTS = (
+    ('changeOrder', 'Переоформление', ('changeOrderNumber',), ('changeOrderDate',)),
+    ('pccOrder', 'Подтверждение соответствия', ('PCCNumberOrder',), ('PCCDataOrder',)),
+    ('stoppingInfo', 'Приостановление', ('decisionRequisites',), ('decisionDate', 'terminationDate')),
+    ('inspectionsInfo', 'Проверка', ('actRequisites', 'statement'), ('startDate', 'endDate')),
+    ('penaltyInfo', 'Административное наказание', ('requisites',), ('date',)),
+)
+
+
+def markup_cell(sheet, value, *, font=BODY_FONT, wrap=False):
+    if isinstance(value, str):
+        value = ILLEGAL_CHARACTERS_RE.sub('', value)[:32767]
+    cell = WriteOnlyCell(sheet, value)
+    if isinstance(value, str):
+        cell.data_type = 's'
+    if isinstance(value, date):
+        cell.number_format = DATE_FORMAT
+    if isinstance(value, str) and value.startswith(SOURCE):
+        cell.hyperlink = value
+        font = LINK_FONT
+    cell.font = font
+    cell.alignment = WRAP if wrap else MIDDLE
+    return cell
+
+
+def table(book, name, columns):
+    sheet = book.create_sheet(name)
+    sheet.freeze_panes = 'C5'
+    sheet.sheet_view.showGridLines = False
+    sheet.column_dimensions['A'].width = 2.8
+    sheet.sheet_format.defaultRowHeight = 15
+    sheet.row_dimensions[2].height = 23
+    sheet.row_dimensions[4].height = 34
+    for column, (_, width) in enumerate(columns, 2):
+        sheet.column_dimensions[get_column_letter(column)].width = width
+    sheet.append([])
+    sheet.append([None, markup_cell(sheet, name, font=TITLE_FONT)])
+    sheet.append([None, markup_cell(sheet, SOURCE)])
+    header = [None]
+    for title, _ in columns:
+        cell = markup_cell(sheet, title, font=HEADER_FONT, wrap=True)
+        cell.fill = HEADER_FILL
+        header.append(cell)
+    sheet.append(header)
+    return sheet
+
+
+def append(sheet, values, row, wrap_columns):
+    line_count = max(
+        (sum(max(1, len(split_lines(line, width=width))) for line in values[index].splitlines())
+         for index, width in wrap_columns.items() if isinstance(values[index], str)),
+        default=1,
+    )
+    if line_count > 1:
+        sheet.row_dimensions[row].height = min(390, 15 * line_count)
+    sheet.append([None, *(markup_cell(sheet, value, wrap=(index in wrap_columns)) if value not in (None, '') else None
+                          for index, value in enumerate(values))])
+
+
+def finish(sheet, columns, rows):
+    sheet.auto_filter.ref = f'B4:{get_column_letter(columns + 1)}{4 + rows}'
+
+
+def detail(general, info, catalog):
+    get = general.get
+    status = get('lcStatus') or {}
+    return [
+        company_name(general), text(get('inn')), text(get('ogrn')), text(get('licenseNumber')),
+        date_value(get('licenseDate')), status_of(general), text(get('erulNumber')), address_of(general),
+        '\n'.join(work_titles(general, catalog, short=True)), card_url(general), text(get('fullName')), text(get('shortName')),
+        text(get('postalCode')), text(get('licensingOrganization')), text(get('orderNumber')),
+        date_value(get('orderDate')), text(get('terminationStatement')), date_value(get('terminationDate')),
+        date_value(get('pccDate')), text(get('dublicatNumber')), date_value(get('dublicatDate')),
+        text(get('blancSeries')), text(status.get('comment')), text(get('status')), text(get('anotherInfo')),
+        text((get('orderPosition') or {}).get('name')), text((get('orderSignature') or {}).get('name')),
+        text(get('fnsSMEV3')), text(get('id')), text(get('licenseId')),
+        date_value(info.get('createDate')), date_value(info.get('updateDate')),
+        text(get('surname')), text(get('name')), text(get('patronymic')),
+    ]
+
+
+def export_workbook(snapshot, records, destination):
+    workbook = Workbook(write_only=True)
+    workbook.calculation = CalcProperties(calcMode='autoNoTable', iterate=True, iterateCount=100, iterateDelta=0.001)
+    license_columns = (
+        ('Лицензиат', 43), ('ИНН', 16), ('ОГРН / ОГРНИП', 20), ('Номер лицензии Минкультуры', 23),
+        ('Дата получения лицензии Минкульт', 23), ('Статус лицензии', 20), ('Номер лицензии ЕРУЛ', 29),
+        ('Адрес лицензиата', 68), ('Виды работ по лицензии', 76), ('Карточка Минкультуры', 42),
+        ('Полное наименование', 62), ('Сокращённое наименование', 43), ('Почтовый индекс', 16),
+        ('Лицензирующий орган', 43), ('Номер приказа', 17), ('Дата приказа', 16),
+        ('Основание прекращения', 60), ('Дата прекращения', 18), ('Срок подтверждения соответствия', 24),
+        ('Номер дубликата', 17), ('Дата выдачи дубликата', 20), ('Серия бланка', 17),
+        ('Комментарий к статусу', 40), ('Статус в прежнем поле', 25), ('Иные сведения', 58),
+        ('Должность подписавшего приказ', 36), ('Подписавший приказ', 29), ('Сведения ФНС СМЭВ3', 40),
+        ('ID записи реестра', 19), ('ID лицензии', 16), ('Дата создания записи', 20),
+        ('Дата изменения записи', 20), ('Фамилия', 20), ('Имя', 19), ('Отчество', 22),
+        ('Дата актуальности реестра', 22),
+    )
+    company_columns = (
+        ('Лицензиат', 45), ('ИНН', 16), ('ОГРН / ОГРНИП', 20), ('Адрес по последней лицензии в выборке', 65),
+        ('Лицензий в выборке', 17), ('Действующих в выборке', 18), ('Ранняя дата в выборке', 20),
+        ('Последняя дата в выборке', 20), ('Последняя лицензия', 25), ('Карточка последней лицензии', 42),
+        ('Виды работ по лицензиям в выборке', 76),
+    )
+    work_columns = (
+        ('Лицензиат', 40), ('ИНН', 16), ('Номер лицензии Минкультуры', 23), ('ID записи реестра', 18),
+        ('Код вида работ', 17), ('Вид работ по схеме Минкультуры', 105), ('Перечень', 18),
+    )
+    event_columns = (
+        ('Лицензиат', 40), ('ИНН', 16), ('Номер лицензии Минкультуры', 23), ('ID записи реестра', 18),
+        ('Событие', 31), ('Приказ / реквизиты', 50), ('Дата приказа / начала', 22),
+        ('Дата окончания / приостановки', 23), ('Основание проверки', 55),
+    )
+    licenses = table(workbook, 'Лицензии', license_columns)
+    companies = table(workbook, 'Лицензиаты', company_columns)
+    works = table(workbook, 'Виды работ', work_columns)
+    events = table(workbook, 'Приказы и проверки', event_columns)
+    as_of = date_value(snapshot.as_of)
+    groups = {}
+    work_count = event_count = 0
+    for row, (general, info) in enumerate(records, 5):
+        append(licenses, [*detail(general, info, snapshot.works), as_of], row, {0:39, 7:62, 8:68, 10:56, 11:39, 16:53, 24:50})
+        groups.setdefault(company_key(general), []).append(general)
+        identity = (company_name(general), text(general.get('inn')), text(general.get('licenseNumber')), text(general.get('id')))
+        for code in work_codes(general):
+            description = snapshot.works.get(code, '')
+            append(works, [*identity, code, description, 'Текущий' if code.startswith('new') else 'Прежний'],
+                   work_count + 5, {0:36, 5:96})
+            work_count += 1
+        for field, event, details, dates in EVENTS:
+            for entry in general.get(field) or []:
+                details_values = [text(entry.get(key)) for key in details]
+                date_values = [date_value(entry.get(key)) or text(entry.get(key)) for key in dates]
+                append(events, [*identity, event, details_values[0], date_values[0],
+                                date_values[1] if len(date_values) > 1 else None,
+                                details_values[1] if len(details_values) > 1 else None],
+                       event_count + 5, {0:36, 5:45, 8:49})
+                event_count += 1
+    for row, group in enumerate(groups.values(), 5):
+        latest = group[0]
+        dates = [issued for row in group if (issued := date_value(row.get('licenseDate')))]
+        titles = dict.fromkeys(title for license in group for title in work_titles(license, snapshot.works, short=True))
+        append(companies, [
+            company_name(latest), text(latest.get('inn')), text(latest.get('ogrn')), address_of(latest),
+            len(group), sum(status_of(row).casefold() == 'действующая' for row in group), min(dates, default=None),
+            max(dates, default=None), text(latest.get('licenseNumber')), card_url(latest),
+            '\n'.join(titles),
+        ], row, {0:41, 3:60, 10:68})
+    for sheet, columns, count in (
+        (licenses, license_columns, len(records)), (companies, company_columns, len(groups)),
+        (works, work_columns, work_count), (events, event_columns, event_count),
+    ):
+        finish(sheet, len(columns), count)
+    workbook.save(destination)

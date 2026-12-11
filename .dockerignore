@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!requirements.txt
+!registry.py
+!registry_workbook.py
+!web_app.py
+!index.html

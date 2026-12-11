@@ -1,0 +1,12 @@
+services:
+  registry:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OKN_PORT:-8765}:8765"
+    volumes:
+      - registry-data:/data
+
+volumes:
+  registry-data:
