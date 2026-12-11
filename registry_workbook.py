@@ -55,6 +55,10 @@ def export_contacts(data):
 def workbook_filename(snapshot, params):
     beginning = date_value(params.get('from', [''])[0])
     ending = date_value(params.get('to', [''])[0])
+    due_from = date_value(params.get('due_from', [''])[0])
+    due_to = date_value(params.get('due_to', [''])[0])
+    if due_from and due_to:
+        return f'minkult-confirmation-{due_from}_to_{due_to}.xlsx'
     period = f'{beginning or "start"}_to_{ending or "end"}' if beginning or ending else snapshot.as_of
     return f'minkult-licenses-{period}.xlsx'
 
@@ -191,7 +195,7 @@ def export_workbook(snapshot, records, destination, contacts=None):
                    event_count + 5, {0:36, 5:45, 8:49})
             event_count += 1
     for row, group in enumerate(groups.values(), 5):
-        latest = group[0]
+        latest = max(group, key=lambda record: (date_value(record.get('licenseDate')) or date.min, int(record['id'])))
         dates = [issued for row in group if (issued := date_value(row.get('licenseDate')))]
         titles = dict.fromkeys(title for license in group for title in work_titles(license, snapshot.works, short=True))
         append(companies, [

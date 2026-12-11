@@ -32,6 +32,12 @@ input,select{width:100%;height:37px;min-width:0;background:#fff;border:1px solid
 .presets button[aria-pressed=true]{background:#222;color:white}
 .period-title{font-size:12px;font-weight:600;margin:0 0 5px}
 .period-group{min-width:0}
+.due-toggle{font-size:13px;font-weight:600;height:37px}
+.due-toggle[aria-pressed=true]{background:#222;border-color:#222;color:white}
+.due-options{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;margin-top:10px;font-size:13px}
+.due-options label{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:400}
+.due-options input{width:16px;height:16px;margin:0;accent-color:#222}
+.deadline{display:block;font-size:13px;font-weight:600;margin-top:5px}
 .download-dialog .period-group{width:100%}
 @media(max-width:560px){.period-group,.dates{width:100%}.dates{grid-template-columns:1fr 1fr}.presets{gap:4px}.presets button{padding:7px}}
 .result-bar{margin:12px 0 8px}.result-bar p{margin:0;color:var(--muted)}.result-bar strong{color:#191919;font-weight:650}
@@ -99,7 +105,12 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
             <button type="button" data-years="">За всё время</button>
           </div>
         </div>
+        <button class="btn due-toggle" id="due-toggle" type="button" aria-pressed="false" aria-controls="due-options">До подтверждения 3–8 мес.</button>
         <button class="text-button searches" type="reset">Сбросить фильтры</button>
+      </div>
+      <div class="due-options" id="due-options" hidden>
+        <span id="due-range"></span>
+        <label><input id="age-only" type="checkbox">Только лицензии возрастом от 4 лет 4 месяцев до 4 лет 9 месяцев</label>
       </div>
     </fieldset>
   </form>
@@ -135,6 +146,7 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
 <dialog id="download" class="download-dialog" aria-labelledby="download-title">
   <form id="download-form">
     <div class="panel-actions"><h2 id="download-title">Выгрузка Excel</h2><button class="btn close" id="close-download" type="button" aria-label="Закрыть">×</button></div>
+    <p id="export-due" hidden></p>
     <div class="period" id="export-period"></div>
     <p class="form-message">Здесь можно изменить период только для файла Excel.</p>
     <div class="form-actions"><button class="btn primary" id="download-submit" type="submit">Скачать файл</button></div>
@@ -160,6 +172,7 @@ let metadata;
 let current;
 let sequence = 0;
 let detailSequence = 0;
+let confirmation = null;
 
 function make(tag, text = '', className = '') {
   const element = document.createElement(tag);
@@ -344,7 +357,9 @@ function appendRow(item) {
   cell(item.number || item.erul || '—', make('span', dateLabel(item.date), 'second'));
   const [first, ...others] = item.work_short_titles;
   cell(first || 'Виды работ не указаны', ...(others.length ? [make('span', `Другие виды — ${others.length}`, 'second')] : []));
-  cell(make('span', statusLabel(item.status) || '—', 'status' + (item.status === 'действующая' ? ' active' : '')));
+  const status = make('span', statusLabel(item.status) || '—', 'status' + (item.status === 'действующая' ? ' active' : ''));
+  const deadline = applied.has('due_from') ? [make('span', 'Подтвердить до ' + dateLabel(item.pcc_date), 'deadline')] : [];
+  cell(status, ...deadline);
   cell(action('Открыть', open));
 }
 
@@ -399,8 +414,54 @@ function calendarPeriod(years) {
   return [`${year - years}-01-01`, `${year - 1}-12-31`];
 }
 
+function shiftMonths(today, months) {
+  const first = new Date(today.getFullYear(), today.getMonth() + months, 1);
+  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const day = Math.min(today.getDate(), lastDay);
+  return [first.getFullYear(), first.getMonth() + 1, day].map(part => String(part).padStart(2, '0')).join('-');
+}
+
+function showConfirmation(enabled) {
+  const {status, from, to} = filters.elements;
+  if (enabled) {
+    const today = new Date();
+    confirmation = {
+      start: shiftMonths(today, 3), end: shiftMonths(today, 8),
+      issuedFrom: shiftMonths(today, -57), issuedTo: shiftMonths(today, -52),
+      previousStatus: status.value, previousFrom: from.value, previousTo: to.value,
+    };
+    status.value = 'действующая';
+    from.value = to.value = '';
+    $('due-range').textContent = `Срок подтверждения с ${dateLabel(confirmation.start)} по ${dateLabel(confirmation.end)} включительно`;
+  } else if (confirmation) {
+    status.value = confirmation.previousStatus;
+    from.value = confirmation.previousFrom;
+    to.value = confirmation.previousTo;
+    confirmation = null;
+  }
+  status.disabled = enabled;
+  $('due-options').hidden = !enabled;
+  $('due-toggle').setAttribute('aria-pressed', enabled);
+  syncPeriod(filters);
+}
+
+$('due-toggle').addEventListener('click', () => {
+  showConfirmation(!confirmation);
+  filters.requestSubmit();
+});
+$('age-only').addEventListener('change', () => {
+  const {from, to} = filters.elements;
+  from.value = $('age-only').checked ? confirmation.issuedFrom : '';
+  to.value = $('age-only').checked ? confirmation.issuedTo : '';
+  syncPeriod(filters);
+  filters.requestSubmit();
+});
+
 function syncPeriod(form) {
   const {from, to} = form.elements;
+  if (form === filters) {
+    $('age-only').checked = Boolean(confirmation && from.value === confirmation.issuedFrom && to.value === confirmation.issuedTo);
+  }
   const reversed = from.valueAsNumber > to.valueAsNumber;
   to.setCustomValidity(reversed ? 'Дата окончания должна быть не раньше даты начала.' : '');
   for (const button of form.querySelectorAll('[data-years]')) {
@@ -437,9 +498,14 @@ showSection();
 filters.addEventListener('submit', event => {
   event.preventDefault();
   applied = new URLSearchParams(new FormData(filters));
+  if (confirmation) {
+    applied.set('due_from', confirmation.start);
+    applied.set('due_to', confirmation.end);
+  }
   loadPage();
 });
 filters.addEventListener('reset', () => {
+  showConfirmation(false);
   filters.elements.from.value = '';
   filters.elements.to.value = '';
   syncPeriod(filters);
@@ -464,6 +530,8 @@ $('refresh').addEventListener('click', async () => {
 
 $('export').addEventListener('click', () => {
   if (!filters.reportValidity()) return;
+  $('export-due').hidden = !applied.has('due_from');
+  $('export-due').textContent = $('due-range').textContent;
   for (const name of ['from', 'to']) {
     downloadForm.elements[name].value = filters.elements[name].value;
   }

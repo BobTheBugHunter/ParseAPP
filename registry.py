@@ -243,6 +243,11 @@ def select_records(snapshot, params):
         raise RegistryError('Проверьте даты в фильтре.')
     if date_from and date_to and date_from > date_to:
         raise RegistryError('Начало периода должно быть раньше окончания.')
+    due_from = date_value(param('due_from'))
+    due_to = date_value(param('due_to'))
+    if param('due_from') or param('due_to'):
+        if not due_from or not due_to or due_from > due_to:
+            raise RegistryError('Проверьте период подтверждения лицензии.')
 
     rows = []
     for general, info in snapshot.records:
@@ -254,6 +259,10 @@ def select_records(snapshot, params):
             continue
         if status and status != normalized(status_of(general)):
             continue
+        if due_from:
+            deadline = date_value(general.get('pccDate'))
+            if normalized(status_of(general)) != 'действующая' or not deadline or not due_from <= deadline <= due_to:
+                continue
         if work and work not in work_codes(general):
             continue
         if date_from or date_to:
@@ -261,6 +270,8 @@ def select_records(snapshot, params):
             if not issued or (date_from and issued < date_from) or (date_to and issued > date_to):
                 continue
         rows.append((general, info))
+    if due_from:
+        rows.sort(key=lambda row: date_value(row[0]['pccDate']))
     return rows
 
 
@@ -271,6 +282,7 @@ def preview(general, catalog):
         'address': address_of(general),
         'number': text(general.get('licenseNumber')), 'erul': text(general.get('erulNumber')),
         'date': issued.isoformat() if issued else '', 'status': status_of(general), 'url': card_url(general),
+        'pcc_date': text(general.get('pccDate')),
         'work_titles': work_titles(general, catalog),
         'work_short_titles': work_titles(general, catalog, short=True),
     }
@@ -318,7 +330,7 @@ def license_detail(snapshot, record_id):
             licensing_organization=text(get('licensingOrganization')),
             order_number=text(get('orderNumber')), order_date=text(get('orderDate')),
             termination_date=text(get('terminationDate')), termination_statement=text(get('terminationStatement')),
-            pcc_date=text(get('pccDate')), duplicate_number=text(get('dublicatNumber')),
+            duplicate_number=text(get('dublicatNumber')),
             duplicate_date=text(get('dublicatDate')), status_comment=text((get('lcStatus') or {}).get('comment')),
             notes=text(get('anotherInfo')), updated=text(info.get('updateDate')),
             events=list(registry_events(general)),
