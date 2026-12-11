@@ -161,7 +161,7 @@ const exportButton = $('export');
 let exporting = false;
 let finishEarly = false;
 let batchController;
-const cacheKey = 'parseapp.directory.v1';
+const cacheKey = 'parseapp.directory.v2';
 const directory = Object.create(null);
 try {
   for (const [inn, entry] of Object.entries(JSON.parse(localStorage.getItem(cacheKey) || '{}'))) {
@@ -586,7 +586,7 @@ async function findPhones(params, companies) {
   for (let i=0; i<pending.length && !finishEarly; i+=selection.batch) {
     const chunk = pending.slice(i, i + selection.batch);
     batchController = new AbortController();
-    const timeout = setTimeout(() => batchController.abort(), 65000);
+    const timeout = setTimeout(() => batchController.abort(), 90000);
     let result = {};
     try {
       const options = postData(Object.fromEntries(chunk));
@@ -612,7 +612,7 @@ async function findPhones(params, companies) {
     unavailable += failed;
     update();
     failures = failed === chunk.length ? failures+1 : 0;
-    if (failures >= 2) break;
+    if (failures >= 3) break;
   }
   $('finish-export').hidden = true;
   if (current) renderRows(current.rows);

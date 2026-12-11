@@ -1,0 +1,16 @@
+services:
+  phones:
+    build:
+      context: .
+      dockerfile: Dockerfile.phones
+    image: parseapp-phone-export:1
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./data:/data
+    working_dir: /data

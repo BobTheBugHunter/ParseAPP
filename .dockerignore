@@ -4,6 +4,10 @@
 !registry.py
 !registry_workbook.py
 !phones.py
+!phone_export.py
+!Dockerfile.phones
+!snapshot/
+!snapshot/minkult-registry.json.gz
 !web_app.py
 !index.html
 !start.py

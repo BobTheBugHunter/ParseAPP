@@ -117,7 +117,7 @@ def lines_needed(value, width, bold):
 class Table:
     """Keep summary columns on screen, with extra registry fields in one Excel outline."""
 
-    def __init__(self, book, name, columns, visible, as_of):
+    def __init__(self, book, name, columns, visible, as_of, *, subtitle=None):
         self.sheet = sheet = book.create_sheet(name)
         self.columns = columns
         self.visible = visible
@@ -146,7 +146,7 @@ class Table:
             if i >= visible:
                 dimension.hidden = True
                 dimension.outlineLevel = 1
-            elif i == visible - 1:
+            elif i == visible - 1 and visible < len(columns):
                 dimension.collapsed = True
             top = cell_for(sheet, name if i == 0 else None, TITLE)
             top.border = RULE
@@ -157,8 +157,11 @@ class Table:
             header.append(cell)
         sheet.append([])
         sheet.append(title)
-        source = cell_for(sheet, 'Реестр Минкультуры' + (as_of.strftime(' от %d.%m.%Y') if as_of else ''), LINK)
-        source.hyperlink = SOURCE
+        if subtitle:
+            source = cell_for(sheet, subtitle)
+        else:
+            source = cell_for(sheet, 'Реестр Минкультуры' + (as_of.strftime(' от %d.%m.%Y') if as_of else ''), LINK)
+            source.hyperlink = SOURCE
         sheet.append([None, source])
         sheet.append([])
         sheet.append(header)
