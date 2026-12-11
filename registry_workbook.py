@@ -14,6 +14,8 @@ from openpyxl.worksheet.page import PageMargins
 from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
+from company_sites import EMAIL
+from polite_http import domain, https_url
 
 from registry import (
     SOURCE, RegistryError, address_of, card_url, company_name, date_value, group_licenses, registry_events,
@@ -55,7 +57,7 @@ def export_contacts(data):
             raise RegistryError('Проверьте ИНН компании и данные рабочего телефона.')
         phone = text(entry.get('phone'))
         source = text(entry.get('source'))
-        if (not re.fullmatch(r'[+0-9 ()-]{7,40}', phone)
+        if phone and (not re.fullmatch(r'[+0-9 ()-]{7,40}', phone)
                 or not 7 <= sum(character.isdigit() for character in phone) <= 15):
             raise RegistryError(f'Проверьте рабочий телефон компании с ИНН {inn}.')
         try:
@@ -63,10 +65,29 @@ def export_contacts(data):
             valid_source = url.scheme in ('https', 'http') and url.hostname and not url.username and not url.password
         except ValueError:
             valid_source = False
-        if not valid_source or len(source) > 1024 or any(character.isspace() for character in source):
+        if phone and (not valid_source or len(source) > 1024 or any(character.isspace() for character in source)):
             raise RegistryError(f'Проверьте ссылку на источник телефона компании с ИНН {inn}.')
-        contacts[inn] = (phone, source)
+        site = https_url(text(entry.get('website')))
+        evidence = https_url(text(entry.get('evidence')))
+        email = text(entry.get('email'))
+        email_source = https_url(text(entry.get('email_source')))
+        if not site or not evidence or domain(site) != domain(evidence):
+            site = evidence = ''
+        if not site or not EMAIL.fullmatch(email) or domain(site) != domain(email_source):
+            email = email_source = ''
+        if not phone and not site:
+            raise RegistryError('Проверьте рабочий телефон или сайт организации.')
+        contacts[inn] = (phone, source if phone else '', site, email, evidence, email_source)
     return contacts
+
+
+SITE_COLUMNS = (('Сайт компании', 25, 'site'), ('Рабочая почта', 32, ''),
+                ('Реквизиты на сайте', 20, 'source'), ('Источник почты', 18, 'source'))
+
+
+def contact_fields(contacts, inn):
+    fields = contacts.get(inn, ())
+    return (*fields, *(('',) * (6 - len(fields))))
 
 
 def workbook_filename(snapshot, params):
@@ -185,6 +206,9 @@ class Table:
                 face = STATUS.get(value.casefold(), TEXT)
             elif kind == 'phone' and value:
                 face = STRONG
+            elif kind == 'site' and value:
+                target, value = value, domain(value)
+                face = LINK
             elif kind in ('card', 'source') and value:
                 target = value
                 value = 'Карточка' if kind == 'card' else 'Источник'
@@ -215,7 +239,7 @@ def detail(general, info, catalog, contact, work_count):
     status = get('lcStatus') or {}
     return [
         company_name(general), contact[0], date_value(get('pccDate')), text(get('inn')), text(get('licenseNumber')),
-        date_value(get('licenseDate')), status_of(general), work_count, card_url(general), contact[1],
+        date_value(get('licenseDate')), status_of(general), work_count, card_url(general), *contact[1:],
         text(get('ogrn')), text(get('erulNumber')), address_of(general),
         '\n'.join(work_titles(general, catalog, short=True)),
         text(get('fullName')), text(get('shortName')),
@@ -238,7 +262,7 @@ def export_workbook(snapshot, records, destination, contacts=None):
         ('Лицензиат', 38, 'name'), ('Рабочий телефон', 23, 'phone'), ('Срок подтверждения', 22, 'due'), ('ИНН', 17, ''),
         ('№ лицензии', 18, ''), ('Дата выдачи', 17, ''), ('Статус', 21, 'status'),
         ('Виды работ', 16, 'works'), ('Минкультуры', 18, 'card'),
-        ('Источник телефона', 17, 'source'),
+        ('Источник телефона', 17, 'source'), *SITE_COLUMNS,
         ('ОГРН / ОГРНИП', 20, ''), ('Номер лицензии ЕРУЛ', 29, ''),
         ('Адрес лицензиата', 58, ''), ('Виды работ по лицензии', 76, ''),
         ('Полное наименование', 62, ''), ('Сокращённое наименование', 43, ''), ('Почтовый индекс', 16, ''),
@@ -254,7 +278,7 @@ def export_workbook(snapshot, records, destination, contacts=None):
     company_columns = (
         ('Лицензиат', 38, 'name'), ('Рабочий телефон', 23, 'phone'), ('ИНН', 17, ''), ('Адрес по последней лицензии', 52, ''),
         ('Лицензий', 14, ''), ('Действует', 15, ''), ('Последняя лицензия', 18, ''),
-        ('Минкультуры', 18, 'card'), ('Источник телефона', 17, 'source'),
+        ('Минкультуры', 18, 'card'), ('Источник телефона', 17, 'source'), *SITE_COLUMNS,
         ('ОГРН / ОГРНИП', 20, ''), ('Ранняя дата в выборке', 20, ''),
         ('Последняя дата в выборке', 20, ''), ('Виды работ по лицензиям в выборке', 76, ''),
     )
@@ -268,8 +292,9 @@ def export_workbook(snapshot, records, destination, contacts=None):
         ('Окончание / приостановка', 21, ''), ('Основание проверки', 45, ''), ('ID записи реестра', 18, ''),
     )
     as_of = date_value(snapshot.as_of)
-    licenses = Table(workbook, 'Лицензии', license_columns, 10, as_of)
-    companies = Table(workbook, 'Лицензиаты', company_columns, 9, as_of)
+    extra = 2 if any(len(c) > 2 and c[2] for c in contacts.values()) else 0
+    licenses = Table(workbook, 'Лицензии', license_columns, 10 + extra, as_of)
+    companies = Table(workbook, 'Лицензиаты', company_columns, 9 + extra, as_of)
     works = Table(workbook, 'Виды работ', work_columns, 5, as_of)
     events = Table(workbook, 'Приказы и проверки', event_columns, 8, as_of)
     for index, (general, info) in enumerate(records):
@@ -277,7 +302,7 @@ def export_workbook(snapshot, records, destination, contacts=None):
         inn = text(general.get('inn'))
         number = text(general.get('licenseNumber'))
         record_id = text(general.get('id'))
-        contact = contacts.get(inn, ('', ''))
+        contact = contact_fields(contacts, inn)
         codes = work_codes(general)
         licenses.append([*detail(general, info, snapshot.works, contact, len(codes)), as_of],
                         work_row=FIRST_ROW + works.count)
@@ -292,11 +317,11 @@ def export_workbook(snapshot, records, destination, contacts=None):
         latest = max(group, key=lambda record: (date_value(record.get('licenseDate')) or date.min, int(record['id'])))
         dates = [issued for row in group if (issued := date_value(row.get('licenseDate')))]
         titles = dict.fromkeys(title for license in group for title in work_titles(license, snapshot.works, short=True))
-        phone, source = contacts.get(text(latest.get('inn')), ('', ''))
+        phone, *links = contact_fields(contacts, text(latest.get('inn')))
         companies.append([
             company_name(latest), phone, text(latest.get('inn')), address_of(latest),
             len(group), sum(status_of(row).casefold() == 'действующая' for row in group),
-            text(latest.get('licenseNumber')), card_url(latest), source,
+            text(latest.get('licenseNumber')), card_url(latest), *links,
             text(latest.get('ogrn')), min(dates, default=None), max(dates, default=None), '\n'.join(titles),
         ])
     for table in (licenses, companies, works, events):

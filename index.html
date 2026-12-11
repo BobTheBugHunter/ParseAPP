@@ -165,7 +165,7 @@ const cacheKey = 'parseapp.directory.v2';
 const directory = Object.create(null);
 try {
   for (const [inn, entry] of Object.entries(JSON.parse(localStorage.getItem(cacheKey) || '{}'))) {
-    if (entry?.expires > Date.now()) directory[inn] = entry;
+    if (entry?.expires > Date.now() && (entry.phone || entry.checkedSites)) directory[inn] = entry;
   }
 } catch {}
 const format = new Intl.NumberFormat('ru-RU');
@@ -565,10 +565,13 @@ async function findPhones(params, companies) {
   const selected = Object.create(null);
   let unavailable = 0;
   let found = 0;
+  let sites = 0;
   function add(inn, entry) {
-    if (!entry?.phone) return;
-    selected[inn] = {phone:entry.phone, source:entry.source};
-    found++;
+    if (!entry?.phone && !entry?.website) return;
+    const {phone, source, website, email, evidence, email_source} = entry;
+    selected[inn] = {phone, source, website, email, evidence, email_source};
+    if (phone) found++;
+    if (website) sites++;
   }
   for (const [inn, ogrn] of list) {
     const saved = contacts[inn] || cachedContact(inn, ogrn);
@@ -577,16 +580,17 @@ async function findPhones(params, companies) {
   }
   let done = list.length - pending.length;
   function update() {
-    progress(`Ищем телефоны · ${format.format(done)} из ${format.format(list.length)} · найдено ${format.format(found)}` +
+    progress(`Проверяем справочники и сайты · ${format.format(done)} из ${format.format(list.length)} · телефонов ${format.format(found)} · сайтов ${sites}` +
              (unavailable ? ` · недоступно ${unavailable}` : ''), done, list.length);
   }
   $('finish-export').hidden = !pending.length;
   update();
   let failures = 0;
+  let paused = false;
   for (let i=0; i<pending.length && !finishEarly; i+=selection.batch) {
     const chunk = pending.slice(i, i + selection.batch);
     batchController = new AbortController();
-    const timeout = setTimeout(() => batchController.abort(), 90000);
+    const timeout = setTimeout(() => batchController.abort(), 145000);
     let result = {};
     try {
       const options = postData(Object.fromEntries(chunk));
@@ -602,22 +606,27 @@ async function findPhones(params, companies) {
     let failed = 0;
     for (const [inn, ogrn] of chunk) {
       const item = result[inn];
-      if (item?.phone || item?.status === 'missing') {
-        directory[inn] = {...item, ogrn, expires:Date.now() + (item.phone ? 86400000 : 3600000)};
+      if (item?.phone || item?.website || item?.status === 'missing') {
+        directory[inn] = {...item, ogrn, checkedSites:true, expires:Date.now() + (item.phone ? 86400000 : 3600000)};
         add(inn, contacts[inn] || item);
-      } else failed++;
+        }
+        if (!item || item.status === 'unavailable') failed++;
+        if (item?.paused) paused = true;
     }
     try { localStorage.setItem(cacheKey, JSON.stringify(directory)); } catch {}
     done += chunk.length;
     unavailable += failed;
     update();
-    failures = failed === chunk.length ? failures+1 : 0;
-    if (failures >= 3) break;
+    failures = chunk.every(([inn]) => !result[inn]) ? failures+1 : 0;
+    if (paused || failures >= 3) break;
   }
   $('finish-export').hidden = true;
   if (current) renderRows(current.rows);
   const skipped = list.length - done;
   const summary = [`С телефоном ${format.format(found)} из ${format.format(companies)}`];
+  if (sites) summary.push(`подтверждено сайтов ${sites}`);
+  if (paused) summary.push('все источники временно на паузе');
+  if (failures >= 3) summary.push('нет связи с сервисом поиска');
   if (unavailable) summary.push(`источник недоступен для ${unavailable}`);
   if (skipped) summary.push(`не проверено ${skipped}`);
   if (companies > list.length) summary.push(`неполные реквизиты у ${companies - list.length}`);
@@ -638,7 +647,10 @@ exportButton.addEventListener('click', async () => {
     const {selected, summary} = await findPhones(params, companies);
     exportButton.textContent = 'Готовим Excel…';
     progress('Готовим Excel · ' + summary);
-    const response = await request('/export.xlsx?' + params, postData({...selected, ...contacts}));
+    for (const inn of Object.keys(selected)) {
+      if (contacts[inn]) Object.assign(selected[inn], contacts[inn]);
+    }
+    const response = await request('/export.xlsx?' + params, postData({...contacts, ...selected}));
     const href = URL.createObjectURL(await response.blob());
     const link = make('a');
     link.href = href;

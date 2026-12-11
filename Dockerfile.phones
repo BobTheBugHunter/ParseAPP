@@ -3,6 +3,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONUTF8=1
 WORKDIR /app
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --disable-pip-version-check -r requirements.txt
-COPY registry.py registry_workbook.py phones.py phone_export.py ./
+COPY registry.py registry_workbook.py phones.py polite_http.py company_sites.py phone_export.py ./
 COPY snapshot/minkult-registry.json.gz ./snapshot/
 ENTRYPOINT ["python", "/app/phone_export.py"]

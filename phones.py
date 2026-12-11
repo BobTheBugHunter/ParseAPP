@@ -2,21 +2,17 @@
 import re
 import time
 from html import unescape
-from http.client import HTTPException
 from threading import Lock
-from urllib.error import HTTPError, URLError
 from urllib.parse import quote
-from urllib.request import HTTPRedirectHandler, Request, build_opener
-from urllib.robotparser import RobotFileParser
 
-from registry import RegistryError, text
+from company_sites import EMAIL, SEARCH, PROFILE, find_site
+from polite_http import Unavailable, fetch, all_paused
+from registry import RegistryError, address_of, company_name, text
 
-USER_AGENT = 'ParseAPP/1.0 (+https://github.com/BobTheBugHunter/ParseAPP)'
 BATCH = 1
-MAX_BYTES = 2_000_000
-INTERVAL = 2.0
 CACHE = {}
 CACHE_LOCK = Lock()
+LOOKUP_LOCKS = [Lock() for _ in range(64)]
 
 
 def identities(records):
@@ -45,6 +41,17 @@ def normal_phone(value):
     return f'+7 ({digits[1:4]}) {digits[4:7]}-{digits[7:9]}-{digits[9:]}'
 
 
+def site_hints(field):
+    # These are leads only. A website must independently publish matching identifiers.
+    urls = []
+    site = re.search(r'>Веб-сайт</strong>(.*?)</div>', field, re.S | re.I)
+    if site:
+        urls.extend(unescape(u) for u in re.findall(r'href="(https?://[^"]+)"', site[1]))
+    for email in EMAIL.findall(field):
+        urls.append('https://' + email.split('@')[1])
+    return {'hints': list(dict.fromkeys(urls))[:3]} if urls else None
+
+
 def parse_radar(html, inn, ogrn):
     # The search term is also echoed in the form. Only match the actual INN column.
     if not re.search(r'<th>ИНН</th>.*?<th>Контакты</th>', html, re.S):
@@ -62,6 +69,7 @@ def parse_radar(html, inn, ogrn):
             phone = normal_phone(re.sub('<[^>]*>', '', item))
             if phone:
                 return {'phone': phone, 'source': RADAR.base + quote(card[1])}
+        return site_hints(cells[4])
     return None
 
 
@@ -77,78 +85,30 @@ def parse_card(html, inn, ogrn):
     section = re.split(r'</section>|<h2\b[^>]*\bid="(?!contacts")', html[start:start+16000], maxsplit=1)[0]
     label = re.search(r'>\s*Телефон(?:ы)?\s*</strong>', section, re.I)
     if not label:
-        return None
+        return site_hints(section)
     # Ignore footers, related companies, masked values and numbers outside the phone field.
     field = re.split(r'</div>|<strong\b|<h[1-6]\b', section[label.end():], maxsplit=1)[0]
     for href, visible in re.findall(r'<a\b[^>]*href="tel:([^"]+)"[^>]*>([^<]*)</a>', field, re.I):
         phone = normal_phone(visible)
         if phone and phone == normal_phone(href):
             return {'phone': phone, 'source': COMPANIUM.base + '/id/' + ogrn}
-    return None
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
+    return site_hints(section)
 
 
 class Directory:
     def __init__(self, base, path, parser, timeout):
-        self.path, self.parser, self.timeout = path, parser, timeout
-        self.base = base
-        self.lock = Lock()
-        self.next_request = self.blocked_until = self.rules_expire = 0
-        self.failures = 0
-        self.opener = build_opener(NoRedirect())
-
-    def read(self, url):
-        delay = self.next_request - time.monotonic()
-        if delay > 0:
-            time.sleep(delay)
-        self.next_request = time.monotonic() + INTERVAL
-        with self.opener.open(Request(url, headers={'User-Agent': USER_AGENT}), timeout=self.timeout) as response:
-            data = response.read(MAX_BYTES + 1)
-            if len(data) > MAX_BYTES:
-                raise ValueError('Page too large')
-            return data.decode('utf-8-sig')
+        self.base, self.path, self.parser, self.timeout = base, path, parser, timeout
 
     def lookup(self, inn, ogrn):
         url = self.base + self.path.format(inn=inn, ogrn=ogrn)
-        with self.lock:
-            if time.monotonic() < self.blocked_until:
-                return None, 'cooldown'
-            try:
-                if time.monotonic() >= self.rules_expire:
-                    rules = RobotFileParser()
-                    rules.parse(self.read(self.base + '/robots.txt').splitlines())
-                    self.rules = rules
-                    self.rules_expire = time.monotonic() + 3600
-                if not self.rules.can_fetch(USER_AGENT, url):
-                    return None, 'robots'
-                body = self.read(url)
-                if re.search(r'<title>[^<]*(?:captcha|капча|проверка браузера|доступ ограничен)', body, re.I):
-                    self.blocked_until = time.monotonic() + 900
-                    return None, 'challenge'
-                contact = self.parser(body, inn, ogrn)
-                self.failures = 0
-                if contact:
-                    return contact, 'found'
-                return None, 'missing'
-            except HTTPError as exc:
-                reason = f'http_{exc.code}'
-                if exc.code == 404 and exc.url == url:
-                    return None, 'missing'
-                if exc.code in (401, 403, 429):
-                    retry = exc.headers.get('Retry-After', '')
-                    self.blocked_until = time.monotonic() + max(900, int(retry) if retry.isdecimal() else 0)
-            except URLError as exc:
-                reason = type(exc.reason).__name__
-            except (OSError, ValueError, HTTPException) as exc:
-                reason = type(exc).__name__
-            self.failures += 1
-            if self.failures >= 3:
-                self.blocked_until = time.monotonic() + 300
-            return None, reason
+        try:
+            body, _ = fetch(url, time.monotonic() + self.timeout + 16, gap=6, timeout=self.timeout)
+            contact = self.parser(body, inn, ogrn)
+            return contact, 'found' if contact and contact.get('phone') else 'missing'
+        except Unavailable as exc:
+            return None, 'missing' if str(exc) in ('http_404', 'http_410') else str(exc)
+        except ValueError:
+            return None, 'unverified'
 
 
 COMPANIUM = Directory('https://companium.ru', '/id/{ogrn}', parse_card, 6)
@@ -156,32 +116,56 @@ RADAR = Directory('https://xn--80aalsylcdbk.xn--p1ai',
                   quote('/строительные-компании-россии/') + '?q={inn}', parse_radar, 30)
 
 
-def lookup(pair):
+def lookup(pair, name='', city=''):
+    # Concurrent requests for the same company share the result, including failures.
+    lock = LOOKUP_LOCKS[hash(pair) % len(LOOKUP_LOCKS)]
+    if not lock.acquire(timeout=8):
+        return {'status': 'unavailable', 'reason': 'busy'}
+    try:
+        with CACHE_LOCK:
+            stored = CACHE.get(pair)
+            if stored and stored[0] > time.monotonic():
+                return stored[1]
+        result = search(pair, name, city)
+        ttl = 86400 if result.get('phone') else 600 if result.get('status') == 'unavailable' else 3600
+        with CACHE_LOCK:
+            CACHE[pair] = (time.monotonic() + ttl, result)
+        return result
+    finally:
+        lock.release()
+
+
+def search(pair, name, city):
     inn, ogrn = pair
-    with CACHE_LOCK:
-        stored = CACHE.get(pair)
-        if stored and stored[0] > time.monotonic():
-            return stored[1]
+    deadline = time.monotonic() + 116
     sources = []
     if re.fullmatch('[0-9]{13}', ogrn):
         sources.append(COMPANIUM)
     if re.fullmatch('[0-9]{10}(?:[0-9]{2})?', inn):
         sources.append(RADAR)
-    errors = []
+    if not sources and not re.fullmatch('[0-9]{15}', ogrn):
+        return {'status': 'invalid'}
+    errors, hints = [], []
     for directory in sources:
         contact, state = directory.lookup(inn, ogrn)
+        if contact and contact.get('phone'):
+            return contact
         if contact:
-            result = contact
-            break
+            hints.extend(contact.get('hints', []))
         if state != 'missing':
             errors.append(state)
-    else:
-        if errors:
-            return {'status': 'unavailable', 'reason': ', '.join(errors)}
-        return {'status': 'missing' if sources else 'invalid'}
-    with CACHE_LOCK:
-        CACHE[pair] = (time.monotonic() + 86400, result)
+    result = find_site(pair, name, city, hints, normal_phone, deadline)
+    if not result.get('phone') and errors:
+        result.update(status='unavailable', reason=', '.join(errors + [result.get('reason', '')]).strip(', '))
+    if not result.get('phone') and all_paused((COMPANIUM.base, RADAR.base, SEARCH, PROFILE)):
+        result['paused'] = True
     return result
+
+
+def city_of(general):
+    address = address_of(general)
+    match = re.search(r'(?:^|[,\s])(?:г\.?|город)\s+([А-ЯЁа-яё-]{3,45})\b', address)
+    return match[1] if match else ''
 
 
 def phone_batch(snapshot, requested):
@@ -190,4 +174,8 @@ def phone_batch(snapshot, requested):
     registered = identities(snapshot.records)
     if any(not isinstance(ogrn, str) or registered.get(inn) != ogrn for inn, ogrn in requested.items()):
         raise RegistryError('Реквизиты не совпадают с реестром. Обновите выборку.')
-    return {inn: lookup((inn, ogrn)) for inn, ogrn in requested.items()}
+    result = {}
+    for inn, ogrn in requested.items():
+        general = next(g for g, _ in snapshot.records if text(g.get('inn')) == inn)
+        result[inn] = lookup((inn, ogrn), company_name(general), city_of(general))
+    return result

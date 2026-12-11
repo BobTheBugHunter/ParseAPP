@@ -5,6 +5,8 @@ services:
       dockerfile: Dockerfile.phones
     image: parseapp-phone-export:1
     init: true
+    environment:
+      PARSEAPP_FAKE_DNS: ${PARSEAPP_FAKE_DNS:-0}
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]

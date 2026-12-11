@@ -11,9 +11,12 @@ from zipfile import BadZipFile
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from phones import COMPANIUM, RADAR, lookup, normal_phone
+from phones import COMPANIUM, RADAR, city_of, lookup, normal_phone
+from company_sites import find_site
+from polite_http import domain, https_url
+from time import monotonic
 from registry import Registry, RegistryError, company_name, select_records, text
-from registry_workbook import FIRST_ROW, Table
+from registry_workbook import FIRST_ROW, SITE_COLUMNS, Table
 
 SNAPSHOT = Path(__file__).parent / 'snapshot/minkult-registry.json.gz'
 SHEET = 'Телефоны компаний'
@@ -21,6 +24,7 @@ COLUMNS = (
     ('Лицензиат', 39, 'name'), ('Рабочий телефон', 23, 'phone'), ('ИНН', 17, ''),
     ('ОГРН / ОГРНИП', 20, ''), ('Источник телефона', 19, 'source'),
     ('Результат поиска', 32, ''), ('Дата проверки', 18, ''),
+    *SITE_COLUMNS,
 )
 ALIASES = {
     'inn': ('инн', 'inn', 'инн лицензиата', 'инн организации'),
@@ -78,10 +82,11 @@ def registry_row(general):
 
 def companies(rows, snapshot):
     # Fill an omitted identifier only when the registry has one unambiguous counterpart.
-    by_inn, by_ogrn = {}, {}
+    by_inn, by_ogrn, cities = {}, {}, {}
     for general, _ in snapshot.records:
         name, inn, ogrn = registry_row(general)
         if inn and ogrn:
+            cities[inn, ogrn] = city_of(general)
             by_inn.setdefault(inn, {})[ogrn] = name
             by_ogrn.setdefault(ogrn, {})[inn] = name
     seen = set()
@@ -106,7 +111,7 @@ def companies(rows, snapshot):
         if status == 'pending' and (inn, ogrn) in seen:
             continue
         seen.add((inn, ogrn))
-        yield {'name': name, 'inn': inn, 'ogrn': ogrn, 'status': status}
+        yield {'name': name, 'inn': inn, 'ogrn': ogrn, 'status': status, 'city': cities.get((inn, ogrn), '')}
 
 
 def saved_numbers(path):
@@ -115,16 +120,25 @@ def saved_numbers(path):
         return {}
     book = load_workbook(path, data_only=True, keep_links=False)
     try:
-        if book.sheetnames != [SHEET] or [c.value for c in book.active[FIRST_ROW - 1][1:]] != [c[0] for c in COLUMNS]:
+        headers = [c.value for c in book.active[FIRST_ROW - 1][1:]]
+        expected = [c[0] for c in COLUMNS]
+        if book.sheetnames != [SHEET] or headers not in (expected, expected[:-len(SITE_COLUMNS)]):
             raise ValueError('Укажите новое имя результата. Этот файл создан другой программой.')
         result = {}
-        for row in book.active.iter_rows(min_row=FIRST_ROW, min_col=2, max_col=8):
-            _, phone, inn, ogrn, source, _, checked = row
+        for row in book.active.iter_rows(min_row=FIRST_ROW, min_col=2, max_col=12):
+            _, phone, inn, ogrn, source, _, checked, website, email, evidence, email_source = row
             key = text(inn.value), text(ogrn.value)
             url = source.hyperlink.target if source.hyperlink else ''
             number = normal_phone(text(phone.value))
-            if number and url and (url == COMPANIUM.base + '/id/' + key[1] or url.startswith(RADAR.base + '/')):
+            site, proof, mail_url = (https_url(c.hyperlink.target or '') if c.hyperlink else ''
+                                     for c in (website, evidence, email_source))
+            confirmed = site and proof and domain(proof) == domain(site) == domain(https_url(url or ''))
+            if number and url and (confirmed or url == COMPANIUM.base + '/id/' + key[1] or url.startswith(RADAR.base + '/')):
                 result[key] = dict(phone=number, source=url, checked=checked.value, status='found')
+                if confirmed:
+                    result[key].update(website=site, evidence=proof)
+                    if mail_url and domain(mail_url) == domain(site):
+                        result[key].update(email=text(email.value), email_source=mail_url)
         return result
     finally:
         book.close()
@@ -133,10 +147,12 @@ def saved_numbers(path):
 def save(path, rows):
     book = Workbook(write_only=True)
     found = sum(bool(row.get('phone')) for row in rows)
-    table = Table(book, SHEET, COLUMNS, len(COLUMNS), None, subtitle=f'С телефоном {found} из {len(rows)}')
+    extra = 2 if any(r.get('website') for r in rows) else 0
+    table = Table(book, SHEET, COLUMNS, 7 + extra, None, subtitle=f'С телефоном {found} из {len(rows)}')
     for row in rows:
         table.append([row['name'], row.get('phone'), row['inn'], row['ogrn'], row.get('source'),
-                      MESSAGES[row['status']], row.get('checked')])
+                      MESSAGES[row['status']], row.get('checked'), row.get('website'), row.get('email'),
+                      row.get('evidence'), row.get('email_source')])
     table.finish()
     with NamedTemporaryFile(dir=path.parent, suffix='.xlsx', delete=False) as tmp:
         staged = Path(tmp.name)
@@ -157,17 +173,20 @@ def run(rows, path):
     for row in rows:
         if row['status'] == 'pending':
             row.update(known.get((row['inn'], row['ogrn']), {}))
-    print(f'Компаний {len(rows)}. Из предыдущей выгрузки взято {len(known)} номеров.', flush=True)
+    print(f'Компаний {len(rows)}. Номеров из предыдущей выгрузки {len(known)}.', flush=True)
     try:
         for index, row in enumerate(rows, 1):
             if row['status'] != 'pending':
                 continue
-            data = lookup((row['inn'], row['ogrn']))
+            data = lookup((row['inn'], row['ogrn']), row['name'], row.get('city', ''))
             row.update(data, checked=date.today())
             if row.get('phone'):
                 row['status'] = 'found'
             print(f"{index}/{len(rows)}  {row['inn'] or row['ogrn']}  {MESSAGES[row['status']]}",
                   data.get('reason', ''), flush=True)
+            if data.get('paused'):
+                print('Все источники на паузе. Продолжите позже с тем же файлом.', flush=True)
+                break
             if index % 10 == 0:
                 save(path, rows)
     finally:
@@ -182,14 +201,15 @@ def probe():
     found = False
     for directory in (RADAR, COMPANIUM):
         hit, status = directory.lookup('4632254590', '1194632005743')
-        print(directory.base, status, hit['phone'] if hit else '', flush=True)
-        found |= bool(hit)
+        print(directory.base, status, (hit or {}).get('phone', ''), flush=True)
+        found |= status == 'found'
     return 0 if found else 2
 
 
 def main():
     parser = argparse.ArgumentParser(description='Поиск опубликованных рабочих телефонов по реквизитам.')
     parser.add_argument('--probe', action='store_true', help='Проверить источники с текущего IP')
+    parser.add_argument('--probe-site', action='store_true', help='Проверить поиск сайта и сверку ИНН')
     parser.add_argument('--input', type=Path, help='Список компаний в XLSX или CSV')
     parser.add_argument('--output', type=Path, default=Path('phones.xlsx'))
     parser.add_argument('--due-from', help='Дата подтверждения от, ГГГГ-ММ-ДД')
@@ -199,6 +219,11 @@ def main():
     args = parser.parse_args()
     if args.probe:
         return probe()
+    if args.probe_site:
+        result = find_site(('7810202583', '1027804872479'), 'АО «Ленгипротранс»', 'Санкт-Петербург',
+                           [], normal_phone, monotonic() + 100)
+        print(result)
+        return 0 if result.get('phone') else 2
     if sum((bool(args.input), bool(args.due_from or args.due_to), args.all)) != 1:
         parser.error('Выберите --input, период --due-from и --due-to или --all.')
     if args.limit is not None and args.limit < 1:

@@ -55,9 +55,13 @@ class PublicNumbers(unittest.TestCase):
         key = ('0123456789', '1234567890123')
         hit = {'phone': '+7 (999) 000-00-01', 'source': phones.RADAR.base + '/%D0%BA/42/'}
         with patch.dict(phones.CACHE, {}, clear=True), \
+                patch.object(phones, 'find_site', return_value={'status':'missing'}), \
                 patch.object(phones.COMPANIUM, 'lookup', return_value=(None, 'http_429')), \
                 patch.object(phones.RADAR, 'lookup', side_effect=[(None, 'http_403'), (hit, 'found')]) as radar:
             self.assertEqual(phones.lookup(key)['status'], 'unavailable')
+            self.assertEqual(phones.lookup(key)['status'], 'unavailable')
+            self.assertEqual(radar.call_count, 1)
+            phones.CACHE.clear()  # A new lookup after the temporary failure entry expires.
             self.assertEqual(phones.lookup(key), hit)
             self.assertEqual(phones.lookup(key), hit)
             self.assertEqual(radar.call_count, 2)
@@ -69,7 +73,7 @@ class PublicNumbers(unittest.TestCase):
                 for _ in range(2):
                     rows = list(phone_export.companies(phone_export.read_input(csv), self.snapshot))
                     self.assertEqual(phone_export.run(rows, path), 0)
-                search.assert_called_once_with(key)
+                search.assert_called_once_with(key, '=Тест', '')
             book = load_workbook(path)
             sheet = book.active
             self.assertEqual(sheet['B6'].data_type, 's')

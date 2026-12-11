@@ -4,6 +4,8 @@
 !registry.py
 !registry_workbook.py
 !phones.py
+!company_sites.py
+!polite_http.py
 !phone_export.py
 !Dockerfile.phones
 !snapshot/
