@@ -38,7 +38,6 @@ input,select{width:100%;height:37px;min-width:0;background:#fff;border:1px solid
 .due-options label{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:400}
 .due-options input{width:16px;height:16px;margin:0;accent-color:#222}
 .deadline{display:block;font-size:13px;font-weight:600;margin-top:5px}
-.download-dialog .period-group{width:100%}
 @media(max-width:560px){.period-group,.dates{width:100%}.dates{grid-template-columns:1fr 1fr}.presets{gap:4px}.presets button{padding:7px}}
 .result-bar{margin:12px 0 8px}.result-bar p{margin:0;color:var(--muted)}.result-bar strong{color:#191919;font-weight:650}
 .table{border:1px solid var(--line);border-radius:4px;overflow:auto}
@@ -56,7 +55,7 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
 
 [aria-busy=true]{cursor:progress}.annotation{color:var(--muted);max-width:70ch;margin:0 0 12px}.notice{border-left:2px solid #222;margin:12px 0;padding:5px 10px}.notice[data-error=true]{background:var(--panel)}.table{max-height:68vh}.table th{position:sticky;top:0;z-index:1}.table td{overflow-wrap:anywhere}.pager{display:flex;align-items:center;gap:8px}.pager button{font-size:12px;padding:5px 9px}.current{align-self:center}.searches{margin-left:auto}.plain-link{font:inherit;text-underline-offset:3px}.detail-wide{grid-column:1/-1}dialog .event-list{padding-left:0;list-style:none}dialog .event-list li{border-top:1px solid var(--line);padding-top:8px}.detail-loading{margin-top:24px}
 .address-line{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.download-dialog{height:fit-content;max-height:calc(100% - 24px);width:min(490px,calc(100% - 24px));margin:auto;border:1px solid var(--line);border-radius:8px}.form-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}.phone-form{border-block:1px solid var(--line);padding:4px 0 14px;margin:18px 0}.phone-form label+label{margin-top:8px}.phone-form p{margin:8px 0 0}.form-message{color:var(--muted)}.period input[type=date]{margin-block:2px}.download-dialog .period{flex-wrap:wrap}.download-dialog .dates input{width:min(145px,100%)}.download-dialog h2{font-size:23px}
+.form-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}.phone-form{border-block:1px solid var(--line);padding:4px 0 14px;margin:18px 0}.phone-form label+label{margin-top:8px}.phone-form p{margin:8px 0 0}.form-message{color:var(--muted)}.period input[type=date]{margin-block:2px}
 @media(max-width:600px){.masthead .wrap{flex-wrap:wrap;column-gap:12px}.masthead .source{font-size:11px}.navigation{gap:7px;margin-left:0}.navigation a{font-size:13px}}
 @media(max-width:560px){.table table{min-width:660px}.table[data-view=licenses] table{min-width:0}.table[data-view=licenses] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.table[data-view=licenses] :is(table,tbody){display:block}.table[data-view=licenses] tr{display:grid;grid-template-columns:1fr auto;gap:7px 12px;border-bottom:1px solid var(--line);padding:11px 12px}.table[data-view=licenses] tr:last-child{border-bottom:0}.table[data-view=licenses] td{height:auto;width:auto;border:0;padding:0;min-width:0}.table[data-view=licenses] td:nth-child(2){font-size:12px}.table[data-view=licenses] td:nth-child(3){grid-column:span 2}.table[data-view=licenses] td:nth-child(5){justify-self:end}.period .searches{margin-left:0}.period .btn{font-size:12px}}
 </style>
@@ -118,7 +117,7 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
   <section id="records" aria-label="Результаты поиска">
     <div class="result-bar">
       <p id="count" aria-live="polite"></p>
-      <button id="export" class="btn primary" type="button" disabled>Скачать Excel ↓</button>
+      <button id="export" class="btn primary" type="button" aria-live="polite" disabled>Скачать Excel ↓</button>
     </div>
     <div id="table" class="table" data-view="licenses" hidden>
       <table><thead><tr><th>Лицензиат</th><th>Номер и дата получения</th><th>Виды работ по лицензии</th><th>Статус</th><th></th></tr></thead><tbody id="results"></tbody></table>
@@ -143,24 +142,11 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
   <h2 id="detail-name">Карточка лицензии</h2>
   <div id="detail-content" class="detail-loading" role="status"></div>
 </dialog>
-<dialog id="download" class="download-dialog" aria-labelledby="download-title">
-  <form id="download-form">
-    <div class="panel-actions"><h2 id="download-title">Выгрузка Excel</h2><button class="btn close" id="close-download" type="button" aria-label="Закрыть">×</button></div>
-    <p id="export-due" hidden></p>
-    <div class="period" id="export-period"></div>
-    <p class="form-message">Здесь можно изменить период только для файла Excel.</p>
-    <div class="form-actions"><button class="btn primary" id="download-submit" type="submit">Скачать файл</button></div>
-    <p id="download-status" class="form-message" role="status" hidden></p>
-  </form>
-</dialog>
 <script>
 const $ = id => document.getElementById(id);
 const filters = $('filters');
-const downloadForm = $('download-form');
-for (const group of filters.querySelectorAll('.period-group')) {
-  const copy = group.cloneNode(true);
-  $('export-period').append(copy);
-}
+const exportButton = $('export');
+let exporting = false;
 const format = new Intl.NumberFormat('ru-RU');
 const dateLabel = value => /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10).split('-').reverse().join('.') : value;
 const statusLabel = value => ({действующая: 'Действует', прекращена: 'Прекращена', приостановлена: 'Приостановлена'})[value] || value;
@@ -396,7 +382,7 @@ async function loadPage(page = 1) {
     $('empty').textContent = 'По этим фильтрам совпадений нет.';
     $('count').replaceChildren(make('strong', `Лицензий: ${format.format(data.total)}`));
     $('count').append(` · лицензиатов: ${format.format(data.companies)}`);
-    $('export').disabled = !data.total;
+    exportButton.disabled = exporting || !data.total;
     message(metadata.notice || '');
   } catch (error) {
     if (id === sequence) {
@@ -442,7 +428,7 @@ function showConfirmation(enabled) {
   status.disabled = enabled;
   $('due-options').hidden = !enabled;
   $('due-toggle').setAttribute('aria-pressed', enabled);
-  syncPeriod(filters);
+  syncPeriod();
 }
 
 $('due-toggle').addEventListener('click', () => {
@@ -453,37 +439,33 @@ $('age-only').addEventListener('change', () => {
   const {from, to} = filters.elements;
   from.value = $('age-only').checked ? confirmation.issuedFrom : '';
   to.value = $('age-only').checked ? confirmation.issuedTo : '';
-  syncPeriod(filters);
+  syncPeriod();
   filters.requestSubmit();
 });
 
-function syncPeriod(form) {
-  const {from, to} = form.elements;
-  if (form === filters) {
-    $('age-only').checked = Boolean(confirmation && from.value === confirmation.issuedFrom && to.value === confirmation.issuedTo);
-  }
+function syncPeriod() {
+  const {from, to} = filters.elements;
+  $('age-only').checked = Boolean(confirmation && from.value === confirmation.issuedFrom && to.value === confirmation.issuedTo);
   const reversed = from.valueAsNumber > to.valueAsNumber;
   to.setCustomValidity(reversed ? 'Дата окончания должна быть не раньше даты начала.' : '');
-  for (const button of form.querySelectorAll('[data-years]')) {
+  for (const button of filters.querySelectorAll('[data-years]')) {
     const [start, end] = calendarPeriod(Number(button.dataset.years));
     button.setAttribute('aria-pressed', from.value === start && to.value === end);
   }
 }
 
-for (const form of [filters, downloadForm]) {
-  for (const button of form.querySelectorAll('[data-years]')) {
-    button.addEventListener('click', () => {
-      const {from, to} = form.elements;
-      [from.value, to.value] = calendarPeriod(Number(button.dataset.years));
-      syncPeriod(form);
-      if (form === filters) filters.requestSubmit();
-    });
-  }
-  for (const input of form.querySelectorAll('input[type=date]')) {
-    input.addEventListener('input', () => syncPeriod(form));
-  }
-  syncPeriod(form);
+for (const button of filters.querySelectorAll('[data-years]')) {
+  button.addEventListener('click', () => {
+    const {from, to} = filters.elements;
+    [from.value, to.value] = calendarPeriod(Number(button.dataset.years));
+    syncPeriod();
+    filters.requestSubmit();
+  });
 }
+for (const input of filters.querySelectorAll('input[type=date]')) {
+  input.addEventListener('input', syncPeriod);
+}
+syncPeriod();
 
 function showSection() {
   const tenders = location.hash === '#tenders';
@@ -508,14 +490,13 @@ filters.addEventListener('reset', () => {
   showConfirmation(false);
   filters.elements.from.value = '';
   filters.elements.to.value = '';
-  syncPeriod(filters);
+  syncPeriod();
   applied = new URLSearchParams();
   loadPage();
 });
 $('previous').addEventListener('click', () => loadPage(current.page - 1));
 $('next').addEventListener('click', () => loadPage(current.page + 1));
 $('close').addEventListener('click', () => $('detail').close());
-$('close-download').addEventListener('click', () => $('download').close());
 
 $('refresh').addEventListener('click', async () => {
   $('refresh').disabled = true;
@@ -528,32 +509,14 @@ $('refresh').addEventListener('click', async () => {
   } finally { $('refresh').disabled = false; }
 });
 
-$('export').addEventListener('click', () => {
-  if (!filters.reportValidity()) return;
-  $('export-due').hidden = !applied.has('due_from');
-  $('export-due').textContent = $('due-range').textContent;
-  for (const name of ['from', 'to']) {
-    downloadForm.elements[name].value = filters.elements[name].value;
-  }
-  syncPeriod(downloadForm);
-  $('download-status').hidden = true;
-  $('download').showModal();
-});
-
-downloadForm.addEventListener('submit', async event => {
-  event.preventDefault();
+exportButton.addEventListener('click', async () => {
+  if (exporting || !current?.total) return;
   const params = new URLSearchParams(applied);
   params.set('version', current.version);
-  for (const name of ['from', 'to']) {
-    const value = downloadForm.elements[name].value;
-    if (value) params.set(name, value);
-    else params.delete(name);
-  }
-  const status = $('download-status');
-  status.hidden = false;
-  status.textContent = 'Готовим Excel…';
-  $('download-submit').disabled = true;
-  $('export').disabled = true;
+  exporting = true;
+  exportButton.disabled = true;
+  exportButton.textContent = 'Готовим Excel…';
+  message(metadata.notice || '');
   try {
     const options = Object.keys(contacts).length ? {
       method:'POST', headers:{'X-OKN-Request':'local','Content-Type':'application/json'},
@@ -566,13 +529,12 @@ downloadForm.addEventListener('submit', async event => {
     link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'minkult-licenses.xlsx';
     link.click();
     setTimeout(() => URL.revokeObjectURL(href), 10000);
-    status.hidden = true;
-    $('download').close();
   } catch (error) {
-    status.textContent = error.message;
+    message(error.message, true);
   } finally {
-    $('download-submit').disabled = false;
-    $('export').disabled = !current?.total;
+    exporting = false;
+    exportButton.textContent = 'Скачать Excel ↓';
+    exportButton.disabled = !current?.total;
   }
 });
 
