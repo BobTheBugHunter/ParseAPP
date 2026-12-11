@@ -75,6 +75,23 @@ class Storage(unittest.TestCase):
             result = db.execute("SELECT details->'previous_contact' FROM company_contacts").fetchone()[0]
             self.assertEqual(result, landline)
 
+    def test_tender_refresh_is_throttled_and_rss_read_preserves_data(self):
+        import tender_feed_store
+        tender_feed_store.initialize()
+        data = {'items': [], 'checked_at': '2026-12-11T12:00:00+00:00', 'truncated': False}
+        with patch('tender_rss.retrieve',return_value=data) as source:
+            tender_feed_store.refresh()
+            tender_feed_store.refresh()
+            self.assertEqual(tender_feed_store.current(),data)
+            source.assert_called_once()
+        with self.store.connect() as db:
+            db.execute("UPDATE tender_feed SET next_poll=now()-interval '1 second'")
+        from urllib.error import HTTPError
+        with patch('tender_rss.retrieve',side_effect=HTTPError('https://sprosradar.ru',429,'',{},None)):
+            tender_feed_store.refresh()
+        self.assertEqual(tender_feed_store.current(),data)
+        self.assertFalse(tender_feed_store.claim())
+
     def test_no_client_writes_and_auth_required(self):
         from phone_service import app
         client = app.test_client()

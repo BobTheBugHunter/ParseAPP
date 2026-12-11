@@ -64,6 +64,7 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
 .export-progress progress[hidden]{display:none}
 .export-progress .open{padding:0}
 </style>
+<link rel="alternate" type="application/rss+xml" title="Открытые закупки по сохранению ОКН" href="/tenders.rss">
 </head>
 <body>
 <header class="masthead">
@@ -72,6 +73,7 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
     <nav class="navigation" aria-label="Разделы">
       <a id="licenses-link" href="#licenses" aria-current="page">Лицензии</a>
       <a id="tenders-link" href="#tenders">Тендеры</a>
+      <a id="open-tenders-link" href="#open-tenders">Открытые закупки</a>
     </nav>
     <a class="source" href="https://opendata.mkrf.ru/opendata/7705851331-heritage_safekeeping_licenses/" target="_blank" rel="noopener">Источник Минкультуры ↗</a>
   </div>
@@ -168,6 +170,19 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
     <table aria-label="Лицензиаты и закупки">
       <thead><tr><th>Лицензиат</th><th>Лицензия</th><th>Что установлено</th><th>Охват</th><th>Контракты</th></tr></thead>
       <tbody id="tender-companies"></tbody>
+    </table>
+  </div>
+</section>
+<section id="open-tenders-view" hidden>
+  <div class="heading">
+    <div><h1>Открытые закупки</h1><p>Работы по сохранению объектов культурного наследия</p></div>
+    <a class="btn primary" href="/tenders.rss" type="application/rss+xml">Подписаться на RSS</a>
+  </div>
+  <p id="live-tenders-status" class="notice" role="status">Загружаем открытые закупки…</p>
+  <div style="overflow-x:auto">
+    <table aria-label="Открытые закупки">
+      <thead><tr><th>Извещение</th><th>Заказчик</th><th>НМЦК</th><th>Подача до (время браузера)</th></tr></thead>
+      <tbody id="live-tenders-body"></tbody>
     </table>
   </div>
 </section>
@@ -526,6 +541,37 @@ syncPeriod();
 
 let tenderPilot;
 let loadingTenderPilot = false;
+let loadingLiveTenders = false;
+
+async function loadLiveTenders() {
+  if (loadingLiveTenders) return;
+  loadingLiveTenders = true;
+  try {
+    const data = await (await request('/api/tenders/live')).json();
+    const fragment = document.createDocumentFragment();
+    const dateTime = new Intl.DateTimeFormat('ru-RU', {dateStyle:'short',timeStyle:'short'});
+    for (const entry of data.items) {
+      const row = make('tr');
+      const subject = make('td');
+      const link = make('a', entry.title);
+      link.href = entry.link;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      subject.append(link, make('div', entry.number, 'second'));
+      row.append(subject, make('td', entry.customer), make('td', entry.price ? entry.price+' ₽' : '—'),
+                 make('td', dateTime.format(new Date(entry.deadline))));
+      fragment.append(row);
+    }
+    $('live-tenders-body').replaceChildren(fragment);
+    const checked = dateTime.format(new Date(data.checked_at));
+    const mode = data.mode === 'server' ? 'Проверено' : 'Пробный срез от';
+    const coverage = data.truncated ? ' Выдача источника охвачена частично.' : '';
+    $('live-tenders-status').textContent =
+      `${mode} ${checked}. Открытых закупок: ${format.format(data.items.length)}. Условие о лицензии проверьте в извещении.${coverage}`;
+  } catch (error) {
+    $('live-tenders-status').textContent = error.message;
+  } finally { loadingLiveTenders = false; }
+}
 function renderTenders() {
   if (!tenderPilot) return;
   const query = $('tender-query').value.trim().toLowerCase();
@@ -605,11 +651,15 @@ async function loadTenderPilot() {
 
 function showSection() {
   const tenders = location.hash === '#tenders';
-  $('registry-view').hidden = tenders;
+  const live = location.hash === '#open-tenders';
+  $('registry-view').hidden = tenders || live;
   $('tenders-view').hidden = !tenders;
-  $('licenses-link').setAttribute('aria-current', tenders ? 'false' : 'page');
+  $('open-tenders-view').hidden = !live;
+  $('licenses-link').setAttribute('aria-current', tenders || live ? 'false' : 'page');
   $('tenders-link').setAttribute('aria-current', tenders ? 'page' : 'false');
+  $('open-tenders-link').setAttribute('aria-current', live ? 'page' : 'false');
   if (tenders) loadTenderPilot();
+  if (live) loadLiveTenders();
 }
 window.addEventListener('hashchange', showSection);
 showSection();

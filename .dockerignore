@@ -16,6 +16,9 @@
 !snapshot/minkult-registry.json.gz
 !snapshot/tender-pilot.json
 !tender_pilot.py
+!tender_rss.py
+!tender_feed_store.py
+!snapshot/tender-feed.json
 !web_app.py
 !index.html
 !start.py

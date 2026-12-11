@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
 from urllib.parse import parse_qs, urlsplit
 import tender_pilot
+import tender_rss
 from phones import BATCH, eligible_identities, phone_batch
 
 from registry import SOURCE, Registry, RegistryError, license_detail, registry_page, select_records
@@ -60,6 +61,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(PAGE, 'text/html; charset=utf-8')
         if path == '/health':
             return self.send_json(200, {'status': 'ok'})
+        if path in ('/api/tenders/live','/tenders.rss'):
+            data = tender_rss.public_data(tender_rss.load_seed(), 'snapshot')
+            if path == '/api/tenders/live':
+                return self.send_json(200, data)
+            host = 'http://' + self.headers['Host']
+            body = tender_rss.xml(data, host+'/#open-tenders', host+'/tenders.rss')
+            self.headers_for(200, len(body), 'application/rss+xml; charset=utf-8')
+            self.wfile.write(body)
+            return
         if path in ('/api/tenders/pilot', '/api/tenders/pilot.xlsx'):
             pilot = self.server.pilot_snapshot
             result = tender_pilot.report(pilot, tender_pilot.selection(pilot))

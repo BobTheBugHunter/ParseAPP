@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from flask import Flask, Response, jsonify, request, send_file
 import phone_client
 import tender_pilot
+import tender_rss
 from phones import BATCH, check_requested, eligible_identities, phone_batch
 
 from registry import Registry, RegistryError, license_detail, registry_page, select_records
@@ -51,6 +52,29 @@ def health():
 @app.get('/api/tenders/pilot')
 def pilot_data():
     return jsonify(tender_pilot.report(bundled, tender_pilot.selection(bundled)))
+
+
+def feed_data():
+    if phone_client.enabled():
+        try:
+            snapshot = phone_client.call('tenders-feed', {})
+            if isinstance(snapshot.get('items'), list):
+                return tender_rss.public_data(snapshot, 'server')
+        except phone_client.StoreUnavailable:
+            pass
+    return tender_rss.public_data(tender_rss.load_seed(), 'snapshot')
+
+
+@app.get('/api/tenders/live')
+def live_tenders():
+    return jsonify(feed_data())
+
+
+@app.get('/tenders.rss')
+def tender_feed():
+    base = tender_rss.PUBLIC_PAGE
+    return Response(tender_rss.xml(feed_data(), base+'/#open-tenders', base+'/tenders.rss'),
+                    mimetype='application/rss+xml')
 
 
 @app.get('/api/tenders/pilot.xlsx')

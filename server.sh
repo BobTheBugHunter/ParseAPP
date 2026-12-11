@@ -67,6 +67,9 @@ with socket.create_connection(("gateway", 8443), timeout=8) as sock:
         compose exec -T --user "$(id -u):$(id -g)" api python -c \
             'from pathlib import Path; import sys, phone_store; phone_store.import_report(Path("/data") / Path(sys.argv[1]).name)' "${2:?Укажите имя файла из data}"
         ;;
+    feed-on) compose --profile tenders up -d --wait --build tender-feed ;;
+    feed-logs) compose --profile tenders logs --tail 60 tender-feed ;;
+    feed-off) compose --profile tenders stop tender-feed ;;
     status) compose ps ;;
-    *) echo 'sh server.sh install [IPv4] | check | vercel | status | import файл.xlsx | export [аргументы]' >&2; exit 1 ;;
+    *) echo 'sh server.sh install [IPv4] | check | vercel | status | feed-on | feed-logs | feed-off | import файл.xlsx | export [аргументы]' >&2; exit 1 ;;
 esac

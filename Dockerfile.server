@@ -3,7 +3,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONUTF8=1
 WORKDIR /app
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir --disable-pip-version-check -r requirements.txt "psycopg[binary]==3.2.9" "gunicorn==23.0.0"
-COPY registry.py registry_workbook.py phones.py polite_http.py company_sites.py phone_export.py phone_store.py phone_service.py phone_client.py ./
+COPY registry.py registry_workbook.py phones.py polite_http.py company_sites.py phone_export.py phone_store.py phone_service.py phone_client.py tender_rss.py tender_feed_store.py ./
 COPY snapshot/minkult-registry.json.gz ./snapshot/
 USER 65532:65532
-CMD ["sh", "-ec", "python -c 'import phone_store; phone_store.initialize()' && exec gunicorn -b 0.0.0.0:8000 -w 1 --threads 6 --timeout 150 phone_service:app"]
+CMD ["sh", "-ec", "python -c 'import phone_store, tender_feed_store; phone_store.initialize(); tender_feed_store.initialize()' && exec gunicorn -b 0.0.0.0:8000 -w 1 --threads 6 --timeout 150 phone_service:app"]

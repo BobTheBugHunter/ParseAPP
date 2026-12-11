@@ -7,6 +7,7 @@ from flask import Flask, jsonify, request
 import psycopg
 
 import phone_store
+import tender_feed_store
 from phone_client import REMOTE_BATCH
 
 app = Flask(__name__)
@@ -46,6 +47,12 @@ def cached():
             or not all(valid(k, v) for k, v in data.items())):
         return '', 400
     return jsonify(phone_store.cached(data))
+
+
+@app.post('/v1/tenders-feed')
+def feed_snapshot():
+    result = tender_feed_store.current()
+    return jsonify(result) if result else ('', 404)
 
 
 @app.post('/v1/lookup')
