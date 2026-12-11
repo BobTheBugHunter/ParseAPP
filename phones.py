@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 from http.client import HTTPException
 from threading import Lock
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 
@@ -84,7 +84,7 @@ class Directory:
         url = self.base + path + ogrn
         with self.lock:
             if time.monotonic() < self.blocked_until:
-                return None, 'unavailable'
+                return None, 'cooldown'
             try:
                 if time.monotonic() >= self.rules_expire:
                     rules = RobotFileParser()
@@ -92,28 +92,31 @@ class Directory:
                     self.rules = rules
                     self.rules_expire = time.monotonic() + 3600
                 if not self.rules.can_fetch(USER_AGENT, url):
-                    return None, 'unavailable'
+                    return None, 'robots'
                 body = self.read(url)
                 if re.search(r'<title>[^<]*(?:captcha|капча|проверка браузера|доступ ограничен)', body, re.I):
                     self.blocked_until = time.monotonic() + 900
-                    return None, 'unavailable'
+                    return None, 'challenge'
                 phone = parse_card(body, inn, ogrn)
                 self.failures = 0
                 if phone:
                     return {'phone': phone, 'source': url}, 'found'
                 return None, 'missing'
             except HTTPError as exc:
+                reason = f'http_{exc.code}'
                 if exc.code == 404 and exc.url == url:
                     return None, 'missing'
                 if exc.code in (401, 403, 429):
                     retry = exc.headers.get('Retry-After', '')
                     self.blocked_until = time.monotonic() + max(900, int(retry) if retry.isdecimal() else 0)
-            except (OSError, ValueError, HTTPException):
-                pass
+            except URLError as exc:
+                reason = type(exc.reason).__name__
+            except (OSError, ValueError, HTTPException) as exc:
+                reason = type(exc).__name__
             self.failures += 1
             if self.failures >= 3:
                 self.blocked_until = time.monotonic() + 300
-            return None, 'unavailable'
+            return None, reason
 
 
 CHECKO = Directory('https://checko.ru')
@@ -128,10 +131,11 @@ def lookup(pair, directory):
             return stored[1]
     path = '/entrepreneur/' if len(inn) == 12 else '/company/' if directory is CHECKO else '/id/'
     contact, state = directory.lookup(inn, ogrn, path)
+    if state not in ('found', 'missing'):
+        return {'status': 'unavailable', 'reason': state, 'directory': directory.base}
     result = contact or {'status': state}
-    if state != 'unavailable':
-        with CACHE_LOCK:
-            CACHE[pair] = (time.monotonic() + (86400 if contact else 3600), result)
+    with CACHE_LOCK:
+        CACHE[pair] = (time.monotonic() + (86400 if contact else 3600), result)
     return result
 
 
