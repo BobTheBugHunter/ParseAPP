@@ -43,7 +43,7 @@ RIGHT = Alignment(horizontal='right', vertical='center', indent=1)
 CENTER = Alignment(horizontal='center', vertical='center', wrap_text=True)
 DATE_FORMAT = 'dd.mm.yyyy'
 FIRST_ROW = 6
-CONTACTS_LIMIT = 256 * 1024
+CONTACTS_LIMIT = 3 * 1024 * 1024
 
 
 def export_contacts(data):
@@ -180,6 +180,8 @@ class Table:
                 face = DEADLINE
             elif kind == 'status':
                 face = STATUS.get(value.casefold(), TEXT)
+            elif kind == 'phone' and value:
+                face = STRONG
             elif kind in ('card', 'source') and value:
                 target = value
                 value = 'Карточка' if kind == 'card' else 'Источник'
@@ -209,8 +211,8 @@ def detail(general, info, catalog, contact, work_count):
     get = general.get
     status = get('lcStatus') or {}
     return [
-        company_name(general), date_value(get('pccDate')), text(get('inn')), text(get('licenseNumber')),
-        date_value(get('licenseDate')), status_of(general), work_count, card_url(general), *contact,
+        company_name(general), contact[0], date_value(get('pccDate')), text(get('inn')), text(get('licenseNumber')),
+        date_value(get('licenseDate')), status_of(general), work_count, card_url(general), contact[1],
         text(get('ogrn')), text(get('erulNumber')), address_of(general),
         '\n'.join(work_titles(general, catalog, short=True)),
         text(get('fullName')), text(get('shortName')),
@@ -230,10 +232,10 @@ def export_workbook(snapshot, records, destination, contacts=None):
     workbook = Workbook(write_only=True)
     workbook.calculation = CalcProperties(calcMode='autoNoTable', iterate=True, iterateCount=100, iterateDelta=0.001)
     license_columns = (
-        ('Лицензиат', 38, 'name'), ('Срок подтверждения', 22, 'due'), ('ИНН', 17, ''),
+        ('Лицензиат', 38, 'name'), ('Рабочий телефон', 23, 'phone'), ('Срок подтверждения', 22, 'due'), ('ИНН', 17, ''),
         ('№ лицензии', 18, ''), ('Дата выдачи', 17, ''), ('Статус', 21, 'status'),
         ('Виды работ', 16, 'works'), ('Минкультуры', 18, 'card'),
-        ('Рабочий телефон', 23, ''), ('Источник телефона', 17, 'source'),
+        ('Источник телефона', 17, 'source'),
         ('ОГРН / ОГРНИП', 20, ''), ('Номер лицензии ЕРУЛ', 29, ''),
         ('Адрес лицензиата', 58, ''), ('Виды работ по лицензии', 76, ''),
         ('Полное наименование', 62, ''), ('Сокращённое наименование', 43, ''), ('Почтовый индекс', 16, ''),
@@ -247,9 +249,9 @@ def export_workbook(snapshot, records, destination, contacts=None):
         ('Дата актуальности реестра', 22, ''),
     )
     company_columns = (
-        ('Лицензиат', 38, 'name'), ('ИНН', 17, ''), ('Адрес по последней лицензии', 52, ''),
+        ('Лицензиат', 38, 'name'), ('Рабочий телефон', 23, 'phone'), ('ИНН', 17, ''), ('Адрес по последней лицензии', 52, ''),
         ('Лицензий', 14, ''), ('Действует', 15, ''), ('Последняя лицензия', 18, ''),
-        ('Минкультуры', 18, 'card'), ('Рабочий телефон', 23, ''), ('Источник телефона', 17, 'source'),
+        ('Минкультуры', 18, 'card'), ('Источник телефона', 17, 'source'),
         ('ОГРН / ОГРНИП', 20, ''), ('Ранняя дата в выборке', 20, ''),
         ('Последняя дата в выборке', 20, ''), ('Виды работ по лицензиям в выборке', 76, ''),
     )
@@ -263,9 +265,8 @@ def export_workbook(snapshot, records, destination, contacts=None):
         ('Окончание / приостановка', 21, ''), ('Основание проверки', 45, ''), ('ID записи реестра', 18, ''),
     )
     as_of = date_value(snapshot.as_of)
-    contact_columns = 2 if any(text(g.get('inn')) in contacts for g, _ in records) else 0
-    licenses = Table(workbook, 'Лицензии', license_columns, 8 + contact_columns, as_of)
-    companies = Table(workbook, 'Лицензиаты', company_columns, 7 + contact_columns, as_of)
+    licenses = Table(workbook, 'Лицензии', license_columns, 10, as_of)
+    companies = Table(workbook, 'Лицензиаты', company_columns, 9, as_of)
     works = Table(workbook, 'Виды работ', work_columns, 5, as_of)
     events = Table(workbook, 'Приказы и проверки', event_columns, 8, as_of)
     for index, (general, info) in enumerate(records):
@@ -288,10 +289,11 @@ def export_workbook(snapshot, records, destination, contacts=None):
         latest = max(group, key=lambda record: (date_value(record.get('licenseDate')) or date.min, int(record['id'])))
         dates = [issued for row in group if (issued := date_value(row.get('licenseDate')))]
         titles = dict.fromkeys(title for license in group for title in work_titles(license, snapshot.works, short=True))
+        phone, source = contacts.get(text(latest.get('inn')), ('', ''))
         companies.append([
-            company_name(latest), text(latest.get('inn')), address_of(latest),
+            company_name(latest), phone, text(latest.get('inn')), address_of(latest),
             len(group), sum(status_of(row).casefold() == 'действующая' for row in group),
-            text(latest.get('licenseNumber')), card_url(latest), *contacts.get(text(latest.get('inn')), ('', '')),
+            text(latest.get('licenseNumber')), card_url(latest), source,
             text(latest.get('ogrn')), min(dates, default=None), max(dates, default=None), '\n'.join(titles),
         ])
     for table in (licenses, companies, works, events):

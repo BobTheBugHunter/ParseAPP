@@ -7,6 +7,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 from flask import Flask, Response, jsonify, request, send_file
+from phones import BATCH, identities, phone_batch
 
 from registry import Registry, RegistryError, license_detail, registry_page, select_records
 from registry_workbook import CONTACTS_LIMIT, export_contacts, export_workbook, workbook_filename
@@ -96,6 +97,7 @@ def detail(record_id):
     return jsonify(result)
 
 
+@app.route('/api/phones', methods=['GET', 'POST'])
 @app.route('/export.xlsx', methods=['GET', 'POST'])
 def export():
     requested = request.args.get('version')
@@ -106,6 +108,14 @@ def export():
         return jsonify(error='На сервере обновился снимок. Примените фильтры ещё раз.'), 409
     params = request.args.to_dict(flat=False)
     try:
+        if request.path == '/api/phones':
+            if request.method == 'GET':
+                return jsonify(identities=identities(select_records(snapshot, params)), batch=BATCH)
+            origin = urlsplit(request.headers.get('Origin', ''))
+            if request.headers.get('X-OKN-Request') != 'local' or (origin.netloc and origin.netloc != request.host):
+                return jsonify(error='Запустите поиск из приложения.'), 403
+            request.max_content_length = 2048
+            return jsonify(phone_batch(snapshot, request.get_json(silent=True)))
         contacts = None
         if request.method == 'POST':
             request.max_content_length = CONTACTS_LIMIT

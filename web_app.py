@@ -8,6 +8,7 @@ from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
 from urllib.parse import parse_qs, urlsplit
+from phones import BATCH, identities, phone_batch
 
 from registry import SOURCE, Registry, RegistryError, license_detail, registry_page, select_records
 from registry_workbook import CONTACTS_LIMIT, export_contacts, export_workbook, workbook_filename
@@ -65,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
             if file.is_file():
                 return self.send_file(file, XLSX, filename)
         detail = re.fullmatch(r'/api/licenses/(\d+)', path)
-        if not detail and path not in ('/api/licenses', '/export.xlsx'):
+        if not detail and path not in ('/api/licenses', '/api/phones', '/export.xlsx'):
             return self.send_json(404, {'error': 'Страница не найдена.'})
         if snapshot is None:
             return self.send_json(409, {'error': 'Сначала загрузите реестр Минкультуры.'})
@@ -80,6 +81,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(200, result)
             if path == '/api/licenses':
                 return self.send_json(200, registry_page(snapshot, params, snapshot.version))
+            if path == '/api/phones':
+                return self.send_json(200, {'identities': identities(select_records(snapshot, params)), 'batch': BATCH})
             return self.serve_export(snapshot, params)
         except (BrokenPipeError, ConnectionResetError):
             return
@@ -109,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed() or self.headers.get('X-OKN-Request') != 'local':
             return self.send_json(403, {'error': 'Откройте приложение по локальному адресу.'})
         address = urlsplit(self.path)
-        if address.path == '/export.xlsx':
+        if address.path in ('/export.xlsx', '/api/phones'):
             snapshot = self.server.registry.snapshot
             if snapshot is None:
                 return self.send_json(409, {'error': 'Сначала загрузите реестр Минкультуры.'})
@@ -118,9 +121,12 @@ class Handler(BaseHTTPRequestHandler):
                 if params.get('version', [snapshot.version])[0] != snapshot.version:
                     return self.send_json(409, {'error': 'Реестр обновился. Примените фильтры ещё раз.'})
                 size = int(self.headers.get('Content-Length', '0'))
-                if not 0 < size <= CONTACTS_LIMIT:
+                if not 0 < size <= (2048 if address.path == '/api/phones' else CONTACTS_LIMIT):
                     return self.send_json(400, {'error': 'Проверьте размер данных рабочих телефонов.'})
-                contacts = export_contacts(json.loads(self.rfile.read(size)))
+                data = json.loads(self.rfile.read(size))
+                if address.path == '/api/phones':
+                    return self.send_json(200, phone_batch(snapshot, data))
+                contacts = export_contacts(data)
                 return self.serve_export(snapshot, params, contacts)
             except RegistryError as error:
                 return self.send_json(400, {'error': str(error)})

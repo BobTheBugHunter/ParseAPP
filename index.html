@@ -58,6 +58,11 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
 .form-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}.phone-form{border-block:1px solid var(--line);padding:4px 0 14px;margin:18px 0}.phone-form label+label{margin-top:8px}.phone-form p{margin:8px 0 0}.form-message{color:var(--muted)}.period input[type=date]{margin-block:2px}
 @media(max-width:600px){.masthead .wrap{flex-wrap:wrap;column-gap:12px}.masthead .source{font-size:11px}.navigation{gap:7px;margin-left:0}.navigation a{font-size:13px}}
 @media(max-width:560px){.table table{min-width:660px}.table[data-view=licenses] table{min-width:0}.table[data-view=licenses] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.table[data-view=licenses] :is(table,tbody){display:block}.table[data-view=licenses] tr{display:grid;grid-template-columns:1fr auto;gap:7px 12px;border-bottom:1px solid var(--line);padding:11px 12px}.table[data-view=licenses] tr:last-child{border-bottom:0}.table[data-view=licenses] td{height:auto;width:auto;border:0;padding:0;min-width:0}.table[data-view=licenses] td:nth-child(2){font-size:12px}.table[data-view=licenses] td:nth-child(3){grid-column:span 2}.table[data-view=licenses] td:nth-child(5){justify-self:end}.period .searches{margin-left:0}.period .btn{font-size:12px}}
+.export-progress{margin:0 0 14px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:5px}
+.export-progress>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.export-progress progress{display:block;width:100%;height:8px;accent-color:#176960;margin-top:8px}
+.export-progress progress[hidden]{display:none}
+.export-progress .open{padding:0}
 </style>
 </head>
 <body>
@@ -119,6 +124,13 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
       <p id="count" aria-live="polite"></p>
       <button id="export" class="btn primary" type="button" aria-live="polite" disabled>Скачать Excel ↓</button>
     </div>
+    <div class="export-progress" id="export-progress" hidden>
+      <div>
+        <span id="export-label" role="status"></span>
+        <button id="finish-export" class="open" type="button" hidden>Скачать с найденными номерами</button>
+      </div>
+      <progress id="phone-progress" aria-labelledby="export-label"></progress>
+    </div>
     <div id="table" class="table" data-view="licenses" hidden>
       <table><thead><tr><th>Лицензиат</th><th>Номер и дата получения</th><th>Виды работ по лицензии</th><th>Статус</th><th></th></tr></thead><tbody id="results"></tbody></table>
     </div>
@@ -147,6 +159,15 @@ const $ = id => document.getElementById(id);
 const filters = $('filters');
 const exportButton = $('export');
 let exporting = false;
+let finishEarly = false;
+let batchController;
+const cacheKey = 'parseapp.directory.v1';
+const directory = Object.create(null);
+try {
+  for (const [inn, entry] of Object.entries(JSON.parse(localStorage.getItem(cacheKey) || '{}'))) {
+    if (entry?.expires > Date.now()) directory[inn] = entry;
+  }
+} catch {}
 const format = new Intl.NumberFormat('ru-RU');
 const dateLabel = value => /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10).split('-').reverse().join('.') : value;
 const statusLabel = value => ({действующая: 'Действует', прекращена: 'Прекращена', приостановлена: 'Приостановлена'})[value] || value;
@@ -226,13 +247,14 @@ function phoneForm(item) {
   source.maxLength = 1024;
   source.required = true;
   source.placeholder = 'https://…';
-  phone.value = contacts[item.inn]?.phone || '';
-  source.value = contacts[item.inn]?.source || '';
+  const saved = contacts[item.inn] || cachedContact(item.inn, item.ogrn);
+  phone.value = saved?.phone || '';
+  source.value = saved?.source || '';
   const phoneLabel = make('label', 'Рабочий телефон');
   const sourceLabel = make('label', 'Ссылка на страницу с номером');
   phoneLabel.append(phone);
   sourceLabel.append(source);
-  const message = make('p', 'Сохраняется в этом браузере и добавляется в Excel.', 'form-message');
+  const message = make('p', 'Excel ищет рабочий номер автоматически. Сохранённый вручную номер имеет приоритет.', 'form-message');
   message.setAttribute('role', 'status');
   const actions = make('div', '', 'form-actions');
   const save = make('button', 'Сохранить', 'btn');
@@ -336,7 +358,7 @@ function appendRow(item) {
   const line = $('results').insertRow();
   const cell = (...items) => line.insertCell().append(...items);
   const open = () => showDetail(item.id);
-  const phone = contacts[item.inn]?.phone;
+  const phone = (contacts[item.inn] || cachedContact(item.inn, item.ogrn))?.phone;
   cell(action(item.name || 'Лицензиат', open, 'name'),
        make('span', [item.inn && `ИНН ${item.inn}`, item.address].filter(Boolean).join(' · '), 'second address-line'),
        ...(phone ? [make('span', phone, 'second')] : []));
@@ -509,29 +531,127 @@ $('refresh').addEventListener('click', async () => {
   } finally { $('refresh').disabled = false; }
 });
 
+function cachedContact(inn, ogrn) {
+  const entry = directory[inn];
+  return entry?.ogrn === ogrn && entry?.expires > Date.now() ? entry : null;
+}
+
+function progress(label, value, total) {
+  $('export-progress').hidden = false;
+  $('export-label').textContent = label;
+  const bar = $('phone-progress');
+  bar.hidden = false;
+  if (total) {
+    bar.max = total;
+    bar.value = value;
+  } else bar.removeAttribute('value');
+}
+
+$('finish-export').addEventListener('click', () => {
+  finishEarly = true;
+  batchController?.abort();
+});
+
+function postData(data) {
+  return {method:'POST', headers:{'X-OKN-Request':'local','Content-Type':'application/json'},
+          body:JSON.stringify(data)};
+}
+
+async function findPhones(params, companies) {
+  progress('Подбираем компании по фильтрам…');
+  const selection = await (await request('/api/phones?' + params)).json();
+  const list = Object.entries(selection.identities);
+  const pending = [];
+  const selected = Object.create(null);
+  let unavailable = 0;
+  let found = 0;
+  function add(inn, entry) {
+    if (!entry?.phone) return;
+    selected[inn] = {phone:entry.phone, source:entry.source};
+    found++;
+  }
+  for (const [inn, ogrn] of list) {
+    const saved = contacts[inn] || cachedContact(inn, ogrn);
+    if (saved) add(inn, saved);
+    else pending.push([inn, ogrn]);
+  }
+  let done = list.length - pending.length;
+  function update() {
+    progress(`Ищем телефоны · ${format.format(done)} из ${format.format(list.length)} · найдено ${format.format(found)}` +
+             (unavailable ? ` · недоступно ${unavailable}` : ''), done, list.length);
+  }
+  $('finish-export').hidden = !pending.length;
+  update();
+  let failures = 0;
+  for (let i=0; i<pending.length && !finishEarly; i+=selection.batch) {
+    const chunk = pending.slice(i, i + selection.batch);
+    batchController = new AbortController();
+    const timeout = setTimeout(() => batchController.abort(), 65000);
+    let result = {};
+    try {
+      const options = postData(Object.fromEntries(chunk));
+      options.signal = batchController.signal;
+      const response = await request('/api/phones?' + params, options);
+      result = await response.json();
+    } catch (error) {
+      if (finishEarly) break;
+    } finally {
+      clearTimeout(timeout);
+      batchController = null;
+    }
+    let failed = 0;
+    for (const [inn, ogrn] of chunk) {
+      const item = result[inn];
+      if (item?.phone || item?.status === 'missing') {
+        directory[inn] = {...item, ogrn, expires:Date.now() + (item.phone ? 86400000 : 3600000)};
+        add(inn, contacts[inn] || item);
+      } else failed++;
+    }
+    try { localStorage.setItem(cacheKey, JSON.stringify(directory)); } catch {}
+    done += chunk.length;
+    unavailable += failed;
+    update();
+    failures = failed === chunk.length ? failures+1 : 0;
+    if (failures >= 2) break;
+  }
+  $('finish-export').hidden = true;
+  if (current) renderRows(current.rows);
+  const skipped = list.length - done;
+  const summary = [`С телефоном ${format.format(found)} из ${format.format(companies)}`];
+  if (unavailable) summary.push(`источник недоступен для ${unavailable}`);
+  if (skipped) summary.push(`не проверено ${skipped}`);
+  if (companies > list.length) summary.push(`неполные реквизиты у ${companies - list.length}`);
+  return {selected, summary:summary.join(' · ')};
+}
+
 exportButton.addEventListener('click', async () => {
   if (exporting || !current?.total) return;
   const params = new URLSearchParams(applied);
   params.set('version', current.version);
+  const companies = current.companies;
+  finishEarly = false;
   exporting = true;
   exportButton.disabled = true;
-  exportButton.textContent = 'Готовим Excel…';
+  exportButton.textContent = 'Ищем телефоны…';
   message(metadata.notice || '');
   try {
-    const options = Object.keys(contacts).length ? {
-      method:'POST', headers:{'X-OKN-Request':'local','Content-Type':'application/json'},
-      body: JSON.stringify(contacts),
-    } : undefined;
-    const response = await request('/export.xlsx?' + params, options);
+    const {selected, summary} = await findPhones(params, companies);
+    exportButton.textContent = 'Готовим Excel…';
+    progress('Готовим Excel · ' + summary);
+    const response = await request('/export.xlsx?' + params, postData({...selected, ...contacts}));
     const href = URL.createObjectURL(await response.blob());
     const link = make('a');
     link.href = href;
     link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'minkult-licenses.xlsx';
     link.click();
+    progress('Excel готов · ' + summary, 1, 1);
+    $('phone-progress').hidden = true;
     setTimeout(() => URL.revokeObjectURL(href), 10000);
   } catch (error) {
+    $('export-progress').hidden = true;
     message(error.message, true);
   } finally {
+    $('finish-export').hidden = true;
     exporting = false;
     exportButton.textContent = 'Скачать Excel ↓';
     exportButton.disabled = !current?.total;

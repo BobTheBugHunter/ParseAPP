@@ -3,6 +3,7 @@
 !requirements.txt
 !registry.py
 !registry_workbook.py
+!phones.py
 !web_app.py
 !index.html
 !start.py

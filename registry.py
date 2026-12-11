@@ -279,7 +279,7 @@ def preview(general, catalog):
     issued = date_value(general.get('licenseDate'))
     return {
         'id': text(general['id']), 'name': company_name(general), 'inn': text(general.get('inn')),
-        'address': address_of(general),
+        'address': address_of(general), 'ogrn': text(general.get('ogrn')),
         'number': text(general.get('licenseNumber')), 'erul': text(general.get('erulNumber')),
         'date': issued.isoformat() if issued else '', 'status': status_of(general), 'url': card_url(general),
         'pcc_date': text(general.get('pccDate')),

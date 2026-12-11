@@ -7,7 +7,7 @@
 		header Origin *
 		not header Origin https://{$OKN_HTTPS_HOST}
 	}
-	@registry path / /api/registry /api/licenses /api/refresh /export.xlsx
+	@registry path / /api/registry /api/licenses /api/licenses/* /api/phones /api/refresh /export.xlsx
 
 	route {
 		respond @foreign_origin "Forbidden" 403
