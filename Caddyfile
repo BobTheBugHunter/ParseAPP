@@ -1,0 +1,21 @@
+{
+	admin off
+}
+
+{$OKN_HTTPS_HOST} {
+	@foreign_origin {
+		header Origin *
+		not header Origin https://{$OKN_HTTPS_HOST}
+	}
+	@registry path / /api/registry /api/licenses /api/refresh /export.xlsx
+
+	route {
+		respond @foreign_origin "Forbidden" 403
+		reverse_proxy @registry 127.0.0.1:8765 {
+			header_up Host localhost:8765
+			header_up Origin http://localhost:8765
+			header_up -Authorization
+		}
+		respond "Not found" 404
+	}
+}

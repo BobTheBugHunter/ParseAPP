@@ -1,6 +1,7 @@
 services:
   registry:
     build: .
+    image: okn-partners:2.1.0
     init: true
     restart: unless-stopped
     ports:

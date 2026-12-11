@@ -1,0 +1,7 @@
+services:
+  registry:
+    environment:
+      OKN_HTTPS_HOST: "${OKN_HTTPS_HOST:-minkults.duckdns.org}"
+    ports:
+      - "${OKN_HTTPS_BIND:-0.0.0.0}:80:80"
+      - "${OKN_HTTPS_BIND:-0.0.0.0}:443:443"
