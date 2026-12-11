@@ -10,3 +10,7 @@ data/
 *.json.gz
 !snapshot/minkult-registry.json.gz
 .vercel/
+*.dump
+*.pem
+*.key
+*.server-secret

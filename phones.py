@@ -168,14 +168,25 @@ def city_of(general):
     return match[1] if match else ''
 
 
-def phone_batch(snapshot, requested):
-    if not isinstance(requested, dict) or not 1 <= len(requested) <= BATCH:
+def eligible_identities(snapshot, records):
+    # A filter may hide another OGRN for the same INN. Exclude ambiguous pairs
+    # before batching so one conflict cannot invalidate the entire cache read.
+    registered = identities(snapshot.records)
+    return {inn: ogrn for inn, ogrn in identities(records).items() if registered.get(inn) == ogrn}
+
+
+def check_requested(snapshot, requested, limit):
+    if not isinstance(requested, dict) or not 1 <= len(requested) <= limit:
         raise RegistryError('Проверьте размер группы для поиска телефонов.')
     registered = identities(snapshot.records)
     if any(not isinstance(ogrn, str) or registered.get(inn) != ogrn for inn, ogrn in requested.items()):
         raise RegistryError('Реквизиты не совпадают с реестром. Обновите выборку.')
+
+
+def phone_batch(snapshot, requested, resolve=lookup):
+    check_requested(snapshot, requested, BATCH)
     result = {}
     for inn, ogrn in requested.items():
         general = next(g for g, _ in snapshot.records if text(g.get('inn')) == inn)
-        result[inn] = lookup((inn, ogrn), company_name(general), city_of(general))
+        result[inn] = resolve((inn, ogrn), company_name(general), city_of(general))
     return result

@@ -1,0 +1,85 @@
+name: parseapp-server
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: parseapp
+      POSTGRES_USER: parseapp
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - contacts:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "parseapp", "-d", "parseapp"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: parseapp
+      PGDATABASE: parseapp
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      PHONE_TOKEN: ${PHONE_TOKEN:?Set PHONE_TOKEN}
+      PARSEAPP_USE_DB: "1"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8000),2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${PHONE_BIND:-0.0.0.0}:${PHONE_PORT:-8443}:8443"
+    environment:
+      PHONE_HOST: ${PHONE_HOST:?Set PHONE_HOST}
+    volumes:
+      - ./Caddyfile.server:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+  backup:
+    image: postgres:16-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: parseapp
+      PGDATABASE: parseapp
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    volumes:
+      - backups:/backups
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        while true; do
+          pg_dump -Fc -f /backups/current.tmp
+          pg_restore -l /backups/current.tmp >/dev/null
+          mv /backups/current.tmp "/backups/contacts-$$(date +%F).dump"
+          find /backups -name 'contacts-*.dump' -mtime +13 -delete
+          sleep 86400
+        done
+volumes:
+  contacts:
+  certificates:
+  backups:

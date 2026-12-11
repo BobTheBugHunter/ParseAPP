@@ -1,0 +1,18 @@
+{
+    admin off
+    auto_https disable_redirects
+    default_sni {$PHONE_HOST}
+}
+
+https://{$PHONE_HOST}:8443 {
+    tls internal
+    request_body {
+        max_size 16KB
+    }
+    handle /v1/* {
+        reverse_proxy api:8000
+    }
+    handle {
+        respond 404
+    }
+}

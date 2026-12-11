@@ -8,7 +8,7 @@ from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore
 from urllib.parse import parse_qs, urlsplit
-from phones import BATCH, identities, phone_batch
+from phones import BATCH, eligible_identities, phone_batch
 
 from registry import SOURCE, Registry, RegistryError, license_detail, registry_page, select_records
 from registry_workbook import CONTACTS_LIMIT, export_contacts, export_workbook, workbook_filename
@@ -82,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/licenses':
                 return self.send_json(200, registry_page(snapshot, params, snapshot.version))
             if path == '/api/phones':
-                return self.send_json(200, {'identities': identities(select_records(snapshot, params)), 'batch': BATCH})
+                return self.send_json(200, {'identities': eligible_identities(snapshot, select_records(snapshot, params)), 'batch': BATCH})
             return self.serve_export(snapshot, params)
         except (BrokenPipeError, ConnectionResetError):
             return

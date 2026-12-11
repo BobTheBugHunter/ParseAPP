@@ -8,6 +8,10 @@
 !polite_http.py
 !phone_export.py
 !Dockerfile.phones
+!Dockerfile.server
+!phone_client.py
+!phone_store.py
+!phone_service.py
 !snapshot/
 !snapshot/minkult-registry.json.gz
 !web_app.py

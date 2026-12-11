@@ -1,6 +1,7 @@
 """Build a standalone business telephone list from a registry selection, XLSX or CSV."""
 import argparse
 import csv
+import os
 import re
 import sys
 from datetime import date
@@ -114,30 +115,34 @@ def companies(rows, snapshot):
         yield {'name': name, 'inn': inn, 'ogrn': ogrn, 'status': status, 'city': cities.get((inn, ogrn), '')}
 
 
-def saved_numbers(path):
-    """Reuse only results from this report format, with their original public links."""
+def saved_numbers(path, *, allow_web=False):
+    """Keep resume strict. A web book may only be opened by the explicit import command."""
     if not path.exists():
         return {}
     book = load_workbook(path, data_only=True, keep_links=False)
     try:
-        headers = [c.value for c in book.active[FIRST_ROW - 1][1:]]
+        sheet = book['Лицензиаты'] if allow_web and 'Лицензиаты' in book.sheetnames else book.active
+        headers = [c.value for c in sheet[FIRST_ROW - 1][1:]]
         expected = [c[0] for c in COLUMNS]
-        if book.sheetnames != [SHEET] or headers not in (expected, expected[:-len(SITE_COLUMNS)]):
+        web = allow_web and sheet.title == 'Лицензиаты' and set(expected[:5]) <= set(headers)
+        if not web and (book.sheetnames != [SHEET] or headers not in (expected, expected[:-len(SITE_COLUMNS)])):
             raise ValueError('Укажите новое имя результата. Этот файл создан другой программой.')
         result = {}
-        for row in book.active.iter_rows(min_row=FIRST_ROW, min_col=2, max_col=12):
-            _, phone, inn, ogrn, source, _, checked, website, email, evidence, email_source = row
+        for row in sheet.iter_rows(min_row=FIRST_ROW, min_col=2):
+            fields = dict(zip(headers, row))
+            _, phone, inn, ogrn, source, _, checked, website, email, evidence, email_source = (
+                fields.get(key) for key in expected)
             key = text(inn.value), text(ogrn.value)
             url = source.hyperlink.target if source.hyperlink else ''
             number = normal_phone(text(phone.value))
-            site, proof, mail_url = (https_url(c.hyperlink.target or '') if c.hyperlink else ''
+            site, proof, mail_url = (https_url(c.hyperlink.target or '') if c and c.hyperlink else ''
                                      for c in (website, evidence, email_source))
             confirmed = site and proof and domain(proof) == domain(site) == domain(https_url(url or ''))
             if number and url and (confirmed or url == COMPANIUM.base + '/id/' + key[1] or url.startswith(RADAR.base + '/')):
-                result[key] = dict(phone=number, source=url, checked=checked.value, status='found')
+                result[key] = dict(phone=number, source=url, checked=checked.value if checked else None, status='found')
                 if confirmed:
                     result[key].update(website=site, evidence=proof)
-                    if mail_url and domain(mail_url) == domain(site):
+                    if email and mail_url and domain(mail_url) == domain(site):
                         result[key].update(email=text(email.value), email_source=mail_url)
         return result
     finally:
@@ -167,6 +172,9 @@ def run(rows, path):
     if not rows:
         raise ValueError('В выборке нет компаний.')
     known = saved_numbers(path)
+    resolve = lookup
+    if os.environ.get('PARSEAPP_USE_DB') == '1':
+        from phone_store import resolve
     pairs = {(r['inn'], r['ogrn']) for r in rows}
     if known.keys() - pairs:
         raise ValueError('Файл содержит номера для другой выборки. Задайте другое имя через --output.')
@@ -178,8 +186,9 @@ def run(rows, path):
         for index, row in enumerate(rows, 1):
             if row['status'] != 'pending':
                 continue
-            data = lookup((row['inn'], row['ogrn']), row['name'], row.get('city', ''))
-            row.update(data, checked=date.today())
+            data = resolve((row['inn'], row['ogrn']), row['name'], row.get('city', ''))
+            row.update(data)
+            row['checked'] = date.fromisoformat(data['checked']) if data.get('checked') else date.today()
             if row.get('phone'):
                 row['status'] = 'found'
             print(f"{index}/{len(rows)}  {row['inn'] or row['ogrn']}  {MESSAGES[row['status']]}",

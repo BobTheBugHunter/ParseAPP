@@ -563,6 +563,8 @@ async function findPhones(params, companies) {
   const list = Object.entries(selection.identities);
   const pending = [];
   const selected = Object.create(null);
+  let reused = 0;
+  let disconnected = false;
   let unavailable = 0;
   let found = 0;
   let sites = 0;
@@ -573,21 +575,45 @@ async function findPhones(params, companies) {
     if (phone) found++;
     if (website) sites++;
   }
-  for (const [inn, ogrn] of list) {
-    const saved = contacts[inn] || cachedContact(inn, ogrn);
-    if (saved) add(inn, saved);
-    else pending.push([inn, ogrn]);
+  const size = selection.cacheBatch || Math.max(1, list.length);
+  for (let i=0; i<list.length; i+=size) {
+    const group = list.slice(i, i + size);
+    let stored = {};
+    if (selection.cacheBatch && !disconnected) {
+      progress('Проверяем сохранённые номера…', i, list.length);
+      try {
+        const options = postData(Object.fromEntries(group));
+        stored = await (await request('/api/phones?cached=1&' + params, options)).json();
+      } catch {
+        disconnected = true;
+      }
+    }
+    for (const [inn, ogrn] of group) {
+      const local = cachedContact(inn, ogrn);
+      const saved = contacts[inn] || stored[inn] || local;
+      if (saved) {
+        if (!contacts[inn] && stored[inn]?.phone) reused++;
+        if (stored[inn]?.phone) {
+          directory[inn] = {...stored[inn], ogrn, checkedSites:true, expires:Date.now()+86400000};
+        }
+        add(inn, saved);
+      } else pending.push([inn, ogrn]);
+    }
+  }
+  if (reused) {
+    try { localStorage.setItem(cacheKey, JSON.stringify(directory)); } catch {}
   }
   let done = list.length - pending.length;
   function update() {
     progress(`Проверяем справочники и сайты · ${format.format(done)} из ${format.format(list.length)} · телефонов ${format.format(found)} · сайтов ${sites}` +
+             (reused ? ` · из базы ${reused}` : '') +
              (unavailable ? ` · недоступно ${unavailable}` : ''), done, list.length);
   }
   $('finish-export').hidden = !pending.length;
   update();
   let failures = 0;
   let paused = false;
-  for (let i=0; i<pending.length && !finishEarly; i+=selection.batch) {
+  for (let i=0; i<pending.length && !finishEarly && !disconnected; i+=selection.batch) {
     const chunk = pending.slice(i, i + selection.batch);
     batchController = new AbortController();
     const timeout = setTimeout(() => batchController.abort(), 145000);
@@ -599,6 +625,10 @@ async function findPhones(params, companies) {
       result = await response.json();
     } catch (error) {
       if (finishEarly) break;
+      if (selection.cacheBatch) {
+        disconnected = true;
+        break;
+      }
     } finally {
       clearTimeout(timeout);
       batchController = null;
@@ -606,12 +636,13 @@ async function findPhones(params, companies) {
     let failed = 0;
     for (const [inn, ogrn] of chunk) {
       const item = result[inn];
+      if (item?.cached && item.phone) reused++;
       if (item?.phone || item?.website || item?.status === 'missing') {
         directory[inn] = {...item, ogrn, checkedSites:true, expires:Date.now() + (item.phone ? 86400000 : 3600000)};
         add(inn, contacts[inn] || item);
-        }
-        if (!item || item.status === 'unavailable') failed++;
-        if (item?.paused) paused = true;
+      }
+      if (!item || item.status === 'unavailable') failed++;
+      if (item?.paused) paused = true;
     }
     try { localStorage.setItem(cacheKey, JSON.stringify(directory)); } catch {}
     done += chunk.length;
@@ -624,12 +655,18 @@ async function findPhones(params, companies) {
   if (current) renderRows(current.rows);
   const skipped = list.length - done;
   const summary = [`С телефоном ${format.format(found)} из ${format.format(companies)}`];
+  if (selection.cacheBatch) summary.push(`из базы ${format.format(reused)}`);
+  if (disconnected) {
+    const warning = 'Нет связи с базой телефонов. Поиск остановлен, в Excel попадут доступные контакты.';
+    message(warning, true);
+    summary.push('нет связи с базой');
+  }
   if (sites) summary.push(`подтверждено сайтов ${sites}`);
   if (paused) summary.push('все источники временно на паузе');
   if (failures >= 3) summary.push('нет связи с сервисом поиска');
   if (unavailable) summary.push(`источник недоступен для ${unavailable}`);
   if (skipped) summary.push(`не проверено ${skipped}`);
-  if (companies > list.length) summary.push(`неполные реквизиты у ${companies - list.length}`);
+  if (companies > list.length) summary.push(`неполные или неоднозначные реквизиты у ${companies - list.length}`);
   return {selected, summary:summary.join(' · ')};
 }
 

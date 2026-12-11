@@ -7,7 +7,8 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 from flask import Flask, Response, jsonify, request, send_file
-from phones import BATCH, identities, phone_batch
+import phone_client
+from phones import BATCH, check_requested, eligible_identities, phone_batch
 
 from registry import Registry, RegistryError, license_detail, registry_page, select_records
 from registry_workbook import CONTACTS_LIMIT, export_contacts, export_workbook, workbook_filename
@@ -110,10 +111,21 @@ def export():
     try:
         if request.path == '/api/phones':
             if request.method == 'GET':
-                return jsonify(identities=identities(select_records(snapshot, params)), batch=BATCH)
+                return jsonify(identities=eligible_identities(snapshot, select_records(snapshot, params)), batch=BATCH,
+                               cacheBatch=phone_client.REMOTE_BATCH if phone_client.enabled() else 0)
             origin = urlsplit(request.headers.get('Origin', ''))
             if request.headers.get('X-OKN-Request') != 'local' or (origin.netloc and origin.netloc != request.host):
                 return jsonify(error='Запустите поиск из приложения.'), 403
+            if phone_client.enabled():
+                if request.args.get('cached') == '1':
+                    request.max_content_length = 16384
+                    requested = request.get_json(silent=True)
+                    check_requested(snapshot, requested, phone_client.REMOTE_BATCH)
+                    return jsonify(phone_client.call('cached', requested))
+                request.max_content_length = 2048
+                return jsonify(phone_batch(snapshot, request.get_json(silent=True), phone_client.lookup))
+            if request.args.get('cached') == '1':
+                raise phone_client.StoreUnavailable()
             request.max_content_length = 2048
             return jsonify(phone_batch(snapshot, request.get_json(silent=True)))
         contacts = None
@@ -121,6 +133,8 @@ def export():
             request.max_content_length = CONTACTS_LIMIT
             contacts = export_contacts(request.get_json(silent=True))
         records = select_records(snapshot, params)
+    except phone_client.StoreUnavailable:
+        return jsonify(error='Нет связи с базой телефонов. Повторный поиск остановлен.'), 503
     except RegistryError as error:
         return jsonify(error=str(error)), 400
     if not records:
