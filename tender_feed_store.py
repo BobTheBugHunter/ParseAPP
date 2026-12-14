@@ -65,7 +65,10 @@ def refresh():
         if error.code == 429:
             postpone(error)
         return
-    except (URLError, ValueError, TimeoutError):
+    except ValueError as error:
+        LOG.warning('Предыдущий срез сохранён. %s', error)
+        return
+    except (URLError, TimeoutError):
         LOG.warning('Не удалось получить закупки. Предыдущий срез сохранён.')
         return
     with connect() as db:

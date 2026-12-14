@@ -1,16 +1,13 @@
 """Published procurement evidence for the 388-license cohort."""
-import json
 from collections import Counter
-from functools import lru_cache
-from pathlib import Path
 
 from openpyxl import Workbook
 
-from phones import eligible_identities, normal_phone
+from phones import normal_phone
 from registry import (address_of, card_url, company_name, date_value, select_records, status_of, text, work_titles)
 from registry_workbook import Table
+from tender_evidence import evidence_by_inn, pilot_data
 
-DATA = Path(__file__).with_name('snapshot') / 'tender-pilot.json'
 DUE_FROM, DUE_TO = '2027-03-11', '2027-08-11'
 MINISTRY = 'https://opendata.mkrf.ru/opendata/7705851331-heritage_safekeeping_licenses/'
 EIS = 'https://zakupki.gov.ru/epz/contract/search/results.html'
@@ -23,20 +20,15 @@ SUPPLEMENT = 'Работы по ОКН подтверждены отдельны
 APPLICATION = 'Найдена опубликованная заявка'
 
 
-@lru_cache(maxsize=1)
-def dataset():
-    return json.loads(DATA.read_text(encoding='utf-8'))
-
-
 def selection(snapshot):
     return select_records(snapshot, {'due_from': [DUE_FROM], 'due_to': [DUE_TO]})
 
 
 def report(snapshot, records, contacts=None):
-    data = dataset()
+    data = pilot_data()
     contacts = contacts or {}
-    eligible = eligible_identities(snapshot, records)
-    safe_inns = set(eligible)
+    procurement = evidence_by_inn(snapshot, records)
+    safe_inns = procurement.keys()
     contracts = [row for row in data['contracts'] if row['inn'] in safe_inns]
     applications = [row for row in data['applications'] if row['inn'] in safe_inns]
     other_work = [row for row in data['other_work'] if row['inn'] in safe_inns]
@@ -70,8 +62,11 @@ def report(snapshot, records, contacts=None):
             finding=(CONTRACT if hit[inn] else APPLICATION if inn in bidding else SUPPLEMENT if inn in private
                      else CANDIDATE if maybe[inn] else UNKNOWN),
         ))
+    names = {company['inn']: company['name'] for company in companies if company['inn'] in safe_inns}
+    history = [dict(row, company=names[inn]) for inn, evidence in procurement.items() for row in evidence['contracts']]
+    history.sort(key=lambda row: row['date'], reverse=True)
     return dict(date=data['date'], companies=companies, contracts=contracts,
-                applications=applications, other_work=other_work)
+                applications=applications, other_work=other_work, contract_history=history)
 
 
 COMPANY_COLS = (

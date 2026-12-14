@@ -17,6 +17,7 @@ from openpyxl.workbook.properties import CalcProperties
 from company_sites import EMAIL
 from phones import normal_phone
 from polite_http import domain, https_url
+from tender_evidence import evidence_by_inn
 
 from registry import (
     SOURCE, RegistryError, address_of, card_url, company_name, date_value, group_licenses, registry_events,
@@ -288,12 +289,21 @@ def export_workbook(snapshot, records, destination, contacts=None):
         ('Приказ / реквизиты', 23, ''), ('№ лицензии', 18, ''), ('ИНН', 17, ''),
         ('Окончание / приостановка', 21, ''), ('Основание проверки', 45, ''), ('ID записи реестра', 18, ''),
     )
+    participation_columns = (
+        ('Лицензиат', 38, 'name'), ('ИНН', 17, ''), ('Участие по протоколам', 29, ''),
+        ('Найдено контрактов', 18, ''), ('Последний найденный контракт', 23, ''),
+        ('Карточка контракта', 18, 'source'), ('Источник заявки', 17, 'source'),
+        ('Охват поиска', 37, ''), ('Другие работы по ОКН', 22, 'source'),
+    )
+    procurement = evidence_by_inn(snapshot, records)
     as_of = date_value(snapshot.as_of)
     extra = 2 if any(len(c) > 2 and c[2] for c in contacts.values()) else 0
     licenses = Table(workbook, 'Лицензии', license_columns, 10 + extra, as_of)
     companies = Table(workbook, 'Лицензиаты', company_columns, 9 + extra, as_of)
     works = Table(workbook, 'Виды работ', work_columns, 5, as_of)
     events = Table(workbook, 'Приказы и проверки', event_columns, 8, as_of)
+    participation = Table(workbook, 'Участие в тендерах', participation_columns, len(participation_columns), as_of,
+                          subtitle='Контракты подтверждают работу поставщика. Участие в торгах проверяется по протоколам.')
     for index, (general, info) in enumerate(records):
         name = company_name(general)
         inn = text(general.get('inn'))
@@ -321,6 +331,19 @@ def export_workbook(snapshot, records, destination, contacts=None):
             text(latest.get('licenseNumber')), card_url(latest), *links,
             text(latest.get('ogrn')), min(dates, default=None), max(dates, default=None), '\n'.join(titles),
         ])
-    for table in (licenses, companies, works, events):
+        inn = text(latest.get('inn'))
+        evidence = procurement.get(inn, {})
+        contracts = evidence.get('contracts', [])
+        applications = evidence.get('applications', [])
+        other_work = evidence.get('other_work', [])
+        contract = contracts[0] if contracts else {}
+        participation.append([
+            company_name(latest), inn, f'Найдено заявок: {len(applications)}' if applications else 'Участие не установлено',
+            len(contracts) if contracts else None, contract.get('number', ''), contract.get('source', ''),
+            applications[0].get('source', '') if applications else '',
+            evidence.get('coverage', 'Реквизиты неоднозначны или неполные'),
+            other_work[0].get('source', '') if other_work else '',
+        ])
+    for table in (licenses, companies, works, events, participation):
         table.finish()
     workbook.save(destination)

@@ -1,7 +1,7 @@
 """Active public procurement notices for conservation work on heritage sites."""
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from email.utils import format_datetime
 from pathlib import Path
@@ -112,6 +112,9 @@ def retrieve():
             data = json.loads(body)
             if not isinstance(data, dict) or not isinstance(data.get('results'), list):
                 raise ValueError('Формат выдачи источника изменился')
+            freshness = data.get('freshness')
+            if isinstance(freshness, dict) and freshness.get('snapshot_stale') is True:
+                raise ValueError('Источник пометил свои данные как устаревшие')
             pages.append((query,data))
             cursor = data.get('next_cursor')
             if not isinstance(cursor, str) or not cursor or len(cursor) > 2048 or cursor in used:
@@ -131,7 +134,10 @@ def active(snapshot, now=None):
 
 
 def public_data(snapshot, mode):
-    return dict(snapshot, mode=mode, items=active(snapshot))
+    now = datetime.now(timezone.utc)
+    checked = timestamp(snapshot.get('checked_at'))
+    stale = not checked or now - checked >= timedelta(hours=6)
+    return dict(snapshot, mode=mode, stale=stale, items=active(snapshot, now))
 
 
 def xml(snapshot, page_url, feed_url):
@@ -148,6 +154,8 @@ def xml(snapshot, page_url, feed_url):
         field(channel,'lastBuildDate',format_datetime(checked,usegmt=True))
     if snapshot.get('truncated'):
         description += ' Поисковая выборка имеет ограниченный охват.'
+    if snapshot.get('stale'):
+        description += ' Обновление этого среза пока не подтверждено.'
     field(channel,'description',description)
     field(channel,'language','ru')
     field(channel,'ttl','180')

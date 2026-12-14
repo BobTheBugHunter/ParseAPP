@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timezone
+from io import BytesIO
 from xml.etree import ElementTree as ET
 from unittest.mock import patch
 
@@ -53,3 +54,9 @@ class Feed(unittest.TestCase):
             self.assertEqual(client.get('/api/tenders/live').json['mode'],'server')
             self.assertEqual(client.get('/tenders.rss').mimetype,'application/rss+xml')
             self.assertEqual([x.args for x in remote.call_args_list],[('tenders-feed',{}),('tenders-feed',{})])
+
+    def test_upstream_stale_empty_response_does_not_replace_snapshot(self):
+        response = BytesIO(b'{"results": [], "freshness": {"snapshot_stale": true}}')
+        with patch.object(rss, 'urlopen', return_value=response):
+            with self.assertRaisesRegex(ValueError, 'устаревшие'):
+                rss.retrieve()

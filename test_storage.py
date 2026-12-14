@@ -169,6 +169,7 @@ class Vercel(unittest.TestCase):
         from tender_pilot import MATCHED
         rows = self.client.get('/api/tenders/pilot').json
         self.assertEqual(len(rows['companies']), 388)
+        self.assertEqual(len(rows['contract_history']), 127)
         self.assertTrue(any(r['category'] == MATCHED for r in rows['contracts']))
         self.assertTrue(any(r['checked'] == 'Страница не проверена' for r in rows['companies']))
         sample = dict(NUMBER, phone='+7 (495) 000-00-01')
@@ -181,6 +182,25 @@ class Vercel(unittest.TestCase):
             sheet = book['Лицензиаты']
             self.assertEqual(sheet.max_row - 5, 388)
             self.assertTrue(all(not row[4] for row in sheet.iter_rows(min_row=6, values_only=True)))
+            book.close()
+
+    def test_registry_export_includes_tender_evidence_for_selected_licensees(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+
+        response = self.client.get('/export.xlsx?due_from=2027-03-11&due_to=2027-08-11', buffered=True)
+        self.assertEqual(response.status_code, 200)
+        with BytesIO(response.data) as data:
+            book = load_workbook(data)
+            sheet = book['Участие в тендерах']
+            rows = list(sheet.iter_rows(min_row=6, values_only=True))
+            self.assertEqual(len(rows), 388)
+            self.assertEqual(sum(row[4] or 0 for row in rows), 127)
+            self.assertEqual(sum(bool(row[4]) for row in rows), 9)
+            self.assertTrue(all(row[3] == 'Участие не установлено' for row in rows))
+            for index, row in enumerate(rows, 6):
+                if row[4]:
+                    self.assertTrue(sheet[f'G{index}'].hyperlink.target.endswith(row[5]))
             book.close()
 
 

@@ -62,6 +62,8 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
 .export-progress>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .export-progress progress{display:block;width:100%;height:8px;accent-color:#176960;margin-top:8px}
 .export-progress progress[hidden]{display:none}
+#tenders-view{padding-bottom:32px}#tenders-view .table{max-height:44vh}#tenders-view h2{margin-bottom:4px}
+#tenders-view th:nth-child(3){width:auto}#tenders-view table[aria-labelledby=contract-history-heading] th:first-child{width:42%}
 .export-progress .open{padding:0}
 </style>
 <link rel="alternate" type="application/rss+xml" title="Открытые закупки по сохранению ОКН" href="/tenders.rss">
@@ -73,7 +75,6 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
     <nav class="navigation" aria-label="Разделы">
       <a id="licenses-link" href="#licenses" aria-current="page">Лицензии</a>
       <a id="tenders-link" href="#tenders">Тендеры</a>
-      <a id="open-tenders-link" href="#open-tenders">Открытые закупки</a>
     </nav>
     <a class="source" href="https://opendata.mkrf.ru/opendata/7705851331-heritage_safekeeping_licenses/" target="_blank" rel="noopener">Источник Минкультуры ↗</a>
   </div>
@@ -148,13 +149,27 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
   </section>
 </div>
 <section id="tenders-view" hidden>
+  <h1>Тендеры по объектам культурного наследия</h1>
+  <section id="open-tenders" aria-labelledby="open-tenders-heading">
+    <div class="heading">
+      <h2 id="open-tenders-heading">Открытые закупки</h2>
+      <a class="btn" href="/tenders.rss" type="application/rss+xml">Подписаться на RSS</a>
+    </div>
+    <p id="live-tenders-status" class="notice" role="status">Загружаем открытые закупки…</p>
+    <div class="table">
+      <table aria-labelledby="open-tenders-heading">
+        <thead><tr><th>Извещение</th><th>Заказчик</th><th>НМЦК</th><th>Подача до (время браузера)</th></tr></thead>
+        <tbody id="live-tenders-body"></tbody>
+      </table>
+    </div>
+  </section>
   <div class="heading">
-    <div><h1>Тендеры по объектам культурного наследия</h1>
+    <div><h2>Закупки и лицензиаты</h2>
     <p>Пилот по лицензиям со сроком подтверждения с 11.03.2027 по 11.08.2027.</p></div>
-    <a class="btn primary" href="/api/tenders/pilot.xlsx" id="tender-export">Скачать общий Excel ↓</a>
+    <a class="btn primary" href="/api/tenders/pilot.xlsx" id="tender-export">Скачать отчёт пилота ↓</a>
   </div>
   <p id="tender-summary" class="notice" role="status">Загружаем результаты проверки…</p>
-  <p>Охват ограничен открытыми карточками контрактов. Без найденных документов участие компании и применение лицензии остаются неизвестными.</p>
+  <p>Участие в торгах подтверждается протоколами. Контракты показывают, кто выполнял заказ.</p>
   <p class="fields">
     <label>Компания или ИНН<input type="search" id="tender-query" placeholder="Например, 3849070250"></label>
     <label>Результат проверки<select id="tender-filter">
@@ -166,23 +181,18 @@ dialog h2{font-size:28px;line-height:1.15;margin:0}dialog dl{display:grid;grid-t
     </select></label>
   </p>
   <p id="tender-count" aria-live="polite"></p>
-  <div style="overflow-x:auto">
+  <div class="table">
     <table aria-label="Лицензиаты и закупки">
       <thead><tr><th>Лицензиат</th><th>Лицензия</th><th>Что установлено</th><th>Охват</th><th>Контракты</th></tr></thead>
       <tbody id="tender-companies"></tbody>
     </table>
   </div>
-</section>
-<section id="open-tenders-view" hidden>
-  <div class="heading">
-    <div><h1>Открытые закупки</h1><p>Работы по сохранению объектов культурного наследия</p></div>
-    <a class="btn primary" href="/tenders.rss" type="application/rss+xml">Подписаться на RSS</a>
-  </div>
-  <p id="live-tenders-status" class="notice" role="status">Загружаем открытые закупки…</p>
-  <div style="overflow-x:auto">
-    <table aria-label="Открытые закупки">
-      <thead><tr><th>Извещение</th><th>Заказчик</th><th>НМЦК</th><th>Подача до (время браузера)</th></tr></thead>
-      <tbody id="live-tenders-body"></tbody>
+  <h2 id="contract-history-heading">Найденные контракты лицензиатов</h2>
+  <p id="contract-history-count" aria-live="polite"></p>
+  <div class="table">
+    <table aria-labelledby="contract-history-heading">
+      <thead><tr><th>Предмет контракта</th><th>Поставщик</th><th>Заказчик</th><th>Цена</th><th>Дата по источнику</th></tr></thead>
+      <tbody id="contract-history-body"></tbody>
     </table>
   </div>
 </section>
@@ -564,10 +574,11 @@ async function loadLiveTenders() {
     }
     $('live-tenders-body').replaceChildren(fragment);
     const checked = dateTime.format(new Date(data.checked_at));
-    const mode = data.mode === 'server' ? 'Проверено' : 'Пробный срез от';
+    const mode = data.mode === 'server' ? 'Срез от' : 'Сохранённый срез от';
     const coverage = data.truncated ? ' Выдача источника охвачена частично.' : '';
+    const update = data.stale ? ' Обновление пока не подтверждено.' : '';
     $('live-tenders-status').textContent =
-      `${mode} ${checked}. Открытых закупок: ${format.format(data.items.length)}. Условие о лицензии проверьте в извещении.${coverage}`;
+      `${mode} ${checked}. Закупок с действующим сроком подачи в этом срезе: ${format.format(data.items.length)}.${update}${coverage}`;
   } catch (error) {
     $('live-tenders-status').textContent = error.message;
   } finally { loadingLiveTenders = false; }
@@ -615,6 +626,24 @@ function renderTenders() {
     fragment.append(row);
   }
   $('tender-companies').replaceChildren(fragment);
+  const visibleInns = new Set(companies.map(company => company.inn));
+  const history = tenderPilot.contract_history.filter(row => visibleInns.has(row.inn));
+  const contracts = document.createDocumentFragment();
+  for (const contract of history) {
+    const row = make('tr');
+    const subject = make('td');
+    const link = make('a', contract.subject);
+    link.href = contract.source;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    subject.append(link, make('div', contract.number, 'second'));
+    row.append(subject, make('td', `${contract.company} · ${contract.inn}`),
+      make('td', contract.customer || contract.customer_inn || '—'),
+      make('td', contract.price_label || '—'), make('td', dateLabel(contract.date)));
+    contracts.append(row);
+  }
+  $('contract-history-body').replaceChildren(contracts);
+  $('contract-history-count').textContent = `Показано ${format.format(history.length)} из ${format.format(tenderPilot.contract_history.length)}`;
 }
 
 $('tender-query').addEventListener('input', renderTenders);
@@ -650,16 +679,16 @@ async function loadTenderPilot() {
 }
 
 function showSection() {
-  const tenders = location.hash === '#tenders';
   const live = location.hash === '#open-tenders';
-  $('registry-view').hidden = tenders || live;
+  const tenders = location.hash === '#tenders' || live;
+  $('registry-view').hidden = tenders;
   $('tenders-view').hidden = !tenders;
-  $('open-tenders-view').hidden = !live;
-  $('licenses-link').setAttribute('aria-current', tenders || live ? 'false' : 'page');
+  $('licenses-link').setAttribute('aria-current', tenders ? 'false' : 'page');
   $('tenders-link').setAttribute('aria-current', tenders ? 'page' : 'false');
-  $('open-tenders-link').setAttribute('aria-current', live ? 'page' : 'false');
-  if (tenders) loadTenderPilot();
-  if (live) loadLiveTenders();
+  if (tenders) {
+    loadLiveTenders();
+    loadTenderPilot();
+  }
 }
 window.addEventListener('hashchange', showSection);
 showSection();
